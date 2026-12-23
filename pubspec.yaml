@@ -1,6 +1,6 @@
 name: gg_shell_core
 description: "The core of an app shell without Flutter: one tree describes all places, texts and controls; workflows, undo, help, search and control from outside."
-version: 0.0.1
+version: 1.0.0
 repository: https://github.com/ggsuite/gg_shell_core.git
 
 environment:
