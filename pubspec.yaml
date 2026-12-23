@@ -5,6 +5,14 @@ repository: https://github.com/ggsuite/gg_shell_core.git
 
 environment:
   sdk: ">=3.14.0 <4.0.0"
+dependencies:
+  gg_json: ^4.3.0
+  gg_tree: ^2.9.0
+  gg_tree_expressions: ^2.2.0
+  gg_tree_supply_chain: ^0.0.1
+  gg_tree_undo: ^0.0.1
+  supply_chain: ^5.7.0
+
 dev_dependencies:
   dna_ggsuite: ^3.0.0
   helix: ^1.19.0

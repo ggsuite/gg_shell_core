@@ -1,0 +1,5 @@
+dependency_overrides:
+  gg_tree_supply_chain:
+    path: ../gg_tree_supply_chain
+  gg_tree_undo:
+    path: ../gg_tree_undo

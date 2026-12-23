@@ -1,0 +1,293 @@
+// @license
+// Copyright (c) ggsuite
+//
+// Use of this source code is governed by terms that can be
+// found in the LICENSE file in the root of this package.
+
+import 'package:gg_json/gg_json.dart';
+import 'package:gg_shell_core/gg_shell_core.dart';
+import 'package:gg_tree/gg_tree.dart';
+import 'package:test/test.dart';
+
+import '../garden.dart';
+
+void main() {
+  late Shell shell;
+  setUp(() => shell = gardenShell());
+
+  Tree<Json> at(String path) => shell.tree.childByPath(path);
+  String? reason(ShellResult result) =>
+      result.isOk ? null : shell.textOf(result.reason);
+  int water() => at('/beds').get<int>('#values/water');
+
+  group('navigate(target)', () {
+    test('takes a path or a deep link', () {
+      expect(shell.navigate('/beds/area/soil').isOk, isTrue);
+      expect(shell.navigate('/beds?bed=roses').isOk, isTrue);
+      expect(shell.navigation.positions['bed'], '/beds/bed/roses');
+      expect(reason(shell.navigate('/nope')), 'There is no such place.');
+    });
+  });
+
+  group('run(id, place)', () {
+    test('refuses what there is not, or what is not offered', () {
+      expect(reason(shell.run('fly')), contains('fly'));
+      expect(reason(shell.run('clearBed')), 'This is not offered here.');
+      expect(
+        reason(shell.run('openTips', place: at('/beds'))),
+        'This is not offered here.',
+      );
+      expect(shell.run('openTips').isOk, isTrue);
+    });
+
+    test('says why an action is not possible', () {
+      shell.navigate('/beds');
+      expect(reason(shell.run('undo')), 'There is nothing to undo here.');
+      expect(shell.blockedBy('undo', at('/beds')), isNotNull);
+      expect(shell.blockedBy('openTips', shell.tree), isNull);
+      expect(shell.blockedBy('unknown', shell.tree), isNull);
+    });
+
+    test('asks before something is destroyed', () {
+      shell.navigate('/beds/area/soil');
+      expect(reason(shell.run('clearBed')), startsWith('Waits for'));
+      expect(shell.prompt?['question'], 'Clear the bed?');
+      expect(reason(shell.run('undo')), startsWith('Waits for'));
+
+      shell.run('prompt.no');
+      expect(water(), 30);
+      expect(shell.run('prompt.yes').isOk, isFalse);
+
+      shell
+        ..run('clearBed')
+        ..run('prompt.yes');
+      expect(water(), 0);
+    });
+
+    test('forgets a question when the user goes somewhere else', () {
+      shell
+        ..navigate('/beds/area/soil')
+        ..run('clearBed')
+        ..navigate('/');
+      expect(shell.prompt, isNull);
+    });
+  });
+
+  group('setValue(element, value)', () {
+    test('sets, inherits and refuses', () {
+      shell.navigate('/beds?bed=herbs/basil&area=soil');
+      final kind = at('/beds/area/soil/kind');
+      expect(UiValue(kind).value, 'sand');
+      expect(shell.setValue(kind, 'clay').isOk, isTrue);
+      expect(UiValue(kind).value, 'clay');
+      expect(shell.setValue(kind, null).isOk, isTrue);
+      expect(UiValue(kind).value, 'sand');
+      expect(
+        reason(shell.setValue(kind, 'stone')),
+        'This value is not allowed here.',
+      );
+    });
+
+    test('needs somebody the value belongs to', () {
+      final result = shell.setValue(at('/beds/area/soil/kind'), 'clay');
+      expect(reason(result), contains('Nothing is chosen'));
+    });
+
+    test('takes the kinds of controls the shell is told', () {
+      final tree = Ui.page(
+        'page',
+        label: 'Page',
+        values: {},
+        children: [
+          Ui.control('color', kind: 'color', label: 'Color', value: '#color'),
+        ],
+      );
+      final shell = gardenShell(
+        tree: tree,
+        checks: {'color': (_, value) => value == 'red'},
+      );
+      final color = tree.childByPath('/color');
+      expect(shell.setValue(color, 'blue').isOk, isFalse);
+      expect(shell.setValue(color, 'red').isOk, isTrue);
+      expect(UiValue(color).value, 'red');
+    });
+  });
+
+  group('edit(change)', () {
+    test('goes into the history of the place, gestures as a whole', () {
+      shell.navigate('/beds');
+      for (final value in [40, 50]) {
+        shell.setValue(at('/beds/water'), value, gesture: 'drag');
+      }
+      expect(shell.canUndo, isTrue);
+      shell.undo();
+      expect(water(), 30);
+      expect(shell.canRedo, isTrue);
+      shell.redo();
+      expect(water(), 50);
+      shell.undo();
+
+      // Another place has a history of its own
+      shell.navigate('/plan');
+      expect(shell.canRedo, isFalse);
+    });
+
+    test('keeps nothing where nobody has a history', () {
+      shell
+        ..edit(() => shell.tree.set('./#values/x', 1, extend: true))
+        ..edit(() {});
+      expect(shell.canUndo, isFalse);
+    });
+
+    test('joins what is changed within another change', () {
+      shell
+        ..navigate('/beds')
+        ..edit(() {
+          shell
+            ..setValue(at('/beds/water'), 40)
+            ..setValue(at('/beds/name'), 'East');
+        })
+        ..undo();
+      expect(water(), 30);
+      expect(at('/beds').get<String>('#values/name'), 'South');
+    });
+  });
+
+  group('child workflows', () {
+    const flow = '/plan/setup/taps/addTap';
+    int cans() => at('/plan').get<int>('#values/cans');
+
+    test('that are left otherwise keep the changes as one step', () {
+      shell
+        ..navigate(flow)
+        ..setValue(at('$flow/cans/cans'), 7)
+        ..navigate('/plan/setup/days');
+      expect(cans(), 7);
+      shell.undo();
+      expect(cans(), 1);
+      expect(shell.canUndo, isFalse);
+    });
+
+    test('are cancelled together with what lies over them', () {
+      shell
+        ..navigate('$flow/cans/why')
+        ..setValue(at('$flow/cans/cans'), 5)
+        ..cancelFlow(at(flow));
+      expect(cans(), 1);
+      expect(shell.navigation.positions['main'], '/plan/setup/taps');
+    });
+
+    test('run what they have to do when they are confirmed', () {
+      shell
+        ..navigate('$flow/name')
+        ..confirmFlow(at(flow));
+      expect(at('/plan').get<bool>('#values/added'), isTrue);
+      expect(shell.navigation.positions['main'], '/plan/setup/taps');
+    });
+
+    test('a workflow that lies over nothing leads to the page above', () {
+      shell
+        ..navigate('/plan/setup/days')
+        ..run('flow.confirm');
+      expect(shell.navigation.positions['main'], '/plan');
+    });
+  });
+
+  test('escape() leaves what lies on top, one after the other', () {
+    shell
+      ..navigate('/beds/area/soil')
+      ..navigate('/settings/menu')
+      ..run('search')
+      ..escape();
+    expect(shell.isSearching, isFalse);
+    shell.escape();
+    expect(shell.navigation.positions, isNot(contains('settings')));
+
+    shell
+      ..run('clearBed')
+      ..escape();
+    expect(shell.prompt, isNull);
+
+    shell
+      ..navigate('/plan/setup/taps/addTap')
+      ..escape();
+    expect(shell.navigation.positions['main'], '/plan/setup/taps');
+    shell.escape();
+    expect(shell.navigation.positions['main'], '/plan/setup/taps');
+  });
+
+  test('isSearching ends where another place rents the search', () {
+    final queries = <String>[];
+    shell
+      ..onQuery = queries.add
+      ..run('search')
+      ..navigate('/beds');
+    expect(shell.isSearching, isFalse);
+    expect(queries, ['']);
+  });
+
+  test('hover(element) shows a help for a while, focus(element) stays', () {
+    final water = at('/beds/water');
+    final mulch = at('/beds/mulch');
+    shell
+      ..navigate('/beds')
+      ..focus(water)
+      ..hover(mulch);
+    expect(shell.focused, same(mulch));
+    shell.hover(null);
+    expect(shell.focused, same(water));
+    shell.navigate('/');
+    expect(shell.focused, isNull);
+  });
+
+  test('languages tells who listens', () {
+    List<String>? told;
+    shell
+      ..onLanguagesChange = ((value) => told = value)
+      ..languages = ['de'];
+    expect(told, ['de']);
+    expect(shell.textOf(UiNode(shell.tree).label), 'Garten');
+  });
+
+  test('works without anybody listening', () {
+    final tree = gardenTree();
+    final shell = Shell(
+      tree: tree,
+      navigation: TreeNavigation(tree),
+      actions: gardenActions(),
+    );
+    shell
+      ..languages = ['de']
+      ..navigate('/beds')
+      ..setValue(tree.childByPath('/beds/water'), 50)
+      ..undo();
+    expect(UiValue(tree.childByPath('/beds/water')).value, 30);
+  });
+
+  test('onPositionChange() follows a position somebody else has changed', () {
+    shell.navigation.open(at('/plan/setup/source'));
+    shell.onPositionChange();
+    expect(UiFlow(at('/plan/setup')).visited, ['source']);
+  });
+
+  test('StepReport holds a status and what blocks the step', () {
+    // Not const, since it usually is made of what an app computes
+    final reason = ['Choose', 'first'].join(' ');
+    final report = StepReport(status: 'problem', blockedBy: reason);
+    expect(report.status, 'problem');
+    expect(report.blockedBy, 'Choose first');
+  });
+
+  group('ShellAccess.refusalOf(action)', () {
+    test('allows all, some or nothing', () {
+      const refused = ShellText.notAllowedFromOutside;
+      expect(const ShellAccess().refusalOf(action: 'undo'), isNull);
+      expect(const ShellAccess(isReadOnly: true).refusalOf(), refused);
+
+      const some = ShellAccess(allowedActions: {'undo'});
+      expect(some.refusalOf(), isNull);
+      expect(some.refusalOf(action: 'undo'), isNull);
+      expect(some.refusalOf(action: 'redo'), refused);
+    });
+  });
+}
