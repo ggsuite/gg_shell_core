@@ -14,7 +14,7 @@
   // 1-3 bullet points: the problem space.
   "domain": [
     "schema of the UI tree: Ui, UiKey, texts in any language, control kinds, UiCheck",
-    "rentable slots, actions, workflows and child workflows, undo per place, search in all languages",
+    "rentable slots, actions, workflows and child workflows, undo per place that can be cleared, search in all languages",
     "supply chain scope of a shell, ShellRemote, screen as one document",
   ],
 

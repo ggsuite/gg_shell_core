@@ -105,6 +105,9 @@ Dieser Wert ist hier nicht erlaubt.
 - It draws nothing and knows no router. `TreeNavigation` opens places
   without one, which is enough for tests and scripts
 - The settings live in the tree and are not saved. Doing so is up to the app
+- The shell does not notice when an app replaces settings as a whole, e.g. to
+  open another document. Call `Shell.clearHistory` with the node afterwards, or
+  undo changes the new document. It empties whole histories, not single steps
 - The search walks the whole tree. Many thousand nodes would need an index
 - It ships its own texts in English, German and French. Add others with
   `ShellTexts`

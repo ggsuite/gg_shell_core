@@ -246,11 +246,12 @@ class Shell {
     try {
       final step = UndoStep.record(tree, change, isRecorded: _isAppData);
       final place = _historyPlaceOf(step);
-      if (place != null) {
+      if (place != null && !_isChangeDropped) {
         _historyOf(place).add(step, gesture: gesture);
       }
     } finally {
       _isEditing = false;
+      _isChangeDropped = false;
       onStateChange();
     }
   }
@@ -271,6 +272,31 @@ class Shell {
   /// Makes the change again that was taken back last
   void redo() {
     _historyOf(_undoPlace).redo();
+    onStateChange();
+  }
+
+  // ...........................................................................
+  /// Empties undo and redo after app data were replaced as a whole, e.g.
+  /// because another document was opened. Without it, old changes would be
+  /// taken back in the new data. The data themselves stay as they are.
+  ///
+  /// It empties the histories of [node] and all places below it, of the next
+  /// place above that keeps one, and of all open dialogs and child workflows.
+  /// They are emptied as a whole: changes of other data are forgotten too, and
+  /// cancelling an open dialog takes back only what is changed afterwards.
+  ///
+  /// Called within [edit], it also keeps that change out of the history.
+  /// - [node] The node whose app data were replaced. The root of the tree
+  ///   stands for all places.
+  void clearHistory(Tree<Json> node) {
+    final above = UiNode(node).upwards.where(_keepsHistory).firstOrNull;
+    final open = navigation.places.modal.map((e) => e.node);
+    for (final place in [?above, ..._openFlows, ...open]) {
+      _histories[place] = null;
+    }
+    _clearHistoriesBelow(node);
+
+    _isChangeDropped = _isEditing;
     onStateChange();
   }
 
@@ -401,6 +427,9 @@ class Shell {
   ActionContext? _prompt;
   Tree<Json>? _tapped;
   bool _isEditing = false;
+
+  /// Was the history cleared by the change that is being made?
+  bool _isChangeDropped = false;
   String? _lastPosition;
 
   // ...........................................................................
@@ -410,6 +439,12 @@ class Shell {
   // ...........................................................................
   UndoHistory _historyOf(Tree<Json> place) =>
       _histories[place] ??= UndoHistory();
+
+  // ...........................................................................
+  void _clearHistoriesBelow(Tree<Json> place) {
+    _histories[place] = null;
+    place.children.forEach(_clearHistoriesBelow);
+  }
 
   // ...........................................................................
   /// The place a step goes into the history of, or null if nobody keeps one

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0 - 2026-12-24
+
+### Added
+
+- Add a way to empty the undo history
+
 ## 1.0.0 - 2026-12-23
 
 ### Added
