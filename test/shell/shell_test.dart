@@ -153,6 +153,98 @@ void main() {
     });
   });
 
+  group('clearHistory(node)', () {
+    const flow = '/plan/setup/taps/addTap';
+    int cans() => at('/plan').get<int>('#values/cans');
+
+    // Opens another document: replaces the app data of a node as a whole
+    void load(String path, Json values) =>
+        at(path).set<Json>('./#values', values, extend: true);
+    void loadBed() => load('/beds', {'water': 70, 'name': 'North'});
+
+    test('keeps undo from changing data that were replaced', () {
+      shell
+        ..navigate('/beds')
+        ..setValue(at('/beds/water'), 40);
+      loadBed();
+      shell
+        ..clearHistory(at('/beds'))
+        ..undo();
+      expect(water(), 70);
+      expect(shell.canUndo, isFalse);
+    });
+
+    test('keeps redo from changing data that were replaced', () {
+      shell
+        ..navigate('/beds')
+        ..setValue(at('/beds/water'), 40)
+        ..undo();
+      loadBed();
+      shell
+        ..clearHistory(at('/beds'))
+        ..redo();
+      expect(water(), 70);
+      expect(shell.canRedo, isFalse);
+    });
+
+    test('has open child workflows take back only what comes after', () {
+      shell
+        ..navigate('$flow/cans/why')
+        ..setValue(at('$flow/cans/cans'), 7);
+      load('/plan', {'source': 'tap', 'cans': 9});
+      shell
+        ..clearHistory(at('/plan'))
+        ..setValue(at('$flow/cans/cans'), 5)
+        ..cancelFlow(at(flow));
+      expect(cans(), 9);
+      expect(shell.canUndo, isFalse);
+    });
+
+    for (final path in ['/', '/beds', '/beds/bed/herbs']) {
+      test('called with $path empties the history of /beds', () {
+        shell
+          ..navigate('/beds')
+          ..setValue(at('/beds/water'), 40)
+          ..clearHistory(path == '/' ? shell.tree : at(path));
+        expect(shell.canUndo, isFalse);
+        expect(water(), 40);
+      });
+    }
+
+    test('leaves the histories of other places alone', () {
+      shell
+        ..navigate('/beds')
+        ..setValue(at('/beds/water'), 40)
+        ..clearHistory(at('/plan'))
+        ..undo();
+      expect(water(), 30);
+    });
+
+    test('drops the change it is called in, but not the next one', () {
+      shell
+        ..navigate('/beds')
+        ..setValue(at('/beds/water'), 40)
+        ..edit(() {
+          loadBed();
+          shell.clearHistory(at('/beds'));
+        });
+      expect(shell.canUndo, isFalse);
+
+      shell
+        ..setValue(at('/beds/water'), 45)
+        ..undo();
+      expect(water(), 70);
+    });
+
+    test('tells that the state has changed', () {
+      var changes = 0;
+      shell
+        ..onStateChange = (() => changes++)
+        ..clearHistory(shell.tree);
+      expect(changes, 1);
+    });
+  });
+
   group('child workflows', () {
     const flow = '/plan/setup/taps/addTap';
     int cans() => at('/plan').get<int>('#values/cans');

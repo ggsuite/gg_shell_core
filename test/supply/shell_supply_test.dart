@@ -47,6 +47,19 @@ void main() {
     expect(read<LazyJson>('uiTree').json, shell.tree.toJson());
   });
 
+  test('the nodes follow when the history is cleared', () async {
+    shell
+      ..onStateChange = supply.refresh
+      ..navigate('/beds')
+      ..setValue(shell.tree.childByPath('/beds/water'), 40);
+    await settle();
+    expect(read<Object?>('undo'), {'canUndo': true, 'canRedo': false});
+
+    shell.clearHistory(shell.tree);
+    await settle();
+    expect(read<Object?>('undo'), {'canUndo': false, 'canRedo': false});
+  });
+
   test('a node only produces when its part has changed', () async {
     await settle();
     final title = scope.findNode<Object?>('shell/slots/title')!;
