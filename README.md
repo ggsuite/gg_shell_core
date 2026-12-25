@@ -108,6 +108,9 @@ Dieser Wert ist hier nicht erlaubt.
 - The shell does not notice when an app replaces settings as a whole, e.g. to
   open another document. Call `Shell.clearHistory` with the node afterwards, or
   undo changes the new document. It empties whole histories, not single steps
+- A stored value is replaced only by one of the same kind. `Shell.setValue`
+  refuses a text over an own number and says so. Reset the value first, by
+  setting null
 - The search walks the whole tree. Many thousand nodes would need an index
 - It ships its own texts in English, German and French. Add others with
   `ShellTexts`

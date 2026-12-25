@@ -193,6 +193,7 @@ class Shell {
         texts[switch (refusal) {
           UiRefusal.nothingChosen => ShellText.nothingChosen,
           UiRefusal.notAllowed => ShellText.valueNotAllowed,
+          UiRefusal.otherKind => ShellText.valueOfOtherKind,
         }],
       );
     }

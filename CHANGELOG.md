@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Refuse a value of another kind with a reason
+
+Add UiRefusal.otherKind and ShellText.valueOfOtherKind in English, German and French
+Let Shell.setValue answer instead of throwing when the own value is of another kind
+
 ## 1.2.0 - 2026-12-25
 
 ### Added
