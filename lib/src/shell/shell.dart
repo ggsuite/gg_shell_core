@@ -384,6 +384,11 @@ class Shell {
     return rent == null || rent.isEmpty ? null : rent.place.node;
   }
 
+  /// Shows the search field without giving it the focus, as a place does that
+  /// rents it with `searchIsOpen`. For a place that rents the search only while
+  /// it is shown, and moves on without the shell.
+  void openSearch() => _search(isOpen: true, takesFocus: false);
+
   /// The place the search field was shown or hidden for
   Tree<Json>? _searchTenant;
 

@@ -387,6 +387,16 @@ void main() {
     });
   });
 
+  test('openSearch() shows the field without the focus', () {
+    shell.openSearch();
+    expect(shell.isSearching, isTrue);
+    expect(shell.searchTakesFocus, isFalse);
+
+    // It belongs to the place renting the search now
+    shell.navigate('/beds');
+    expect(shell.isSearching, isFalse);
+  });
+
   test('a search the user has opened stays while its place stays', () {
     shell
       ..run('search')

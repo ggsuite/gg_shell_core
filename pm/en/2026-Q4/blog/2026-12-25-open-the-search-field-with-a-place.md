@@ -45,4 +45,5 @@ rents: rent(search: 'names', searchHint: 'Find a name', searchIsOpen: true),
 - Escape closes the field first and leaves the place with the second press, like
   every search
 - The choice of the user is not saved
-- What a mounted view rents while its place stays open does not open the field
+- What a mounted view rents while its place stays open does not open the field by
+  itself. Such a view calls `Shell.openSearch`, which gives no focus either

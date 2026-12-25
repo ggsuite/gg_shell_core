@@ -5,6 +5,7 @@
 ### Added
 
 - Let a place open the search field by default
+- Add Shell.openSearch for views that rent the search while shown
 
 ## 1.1.0 - 2026-12-24
 
