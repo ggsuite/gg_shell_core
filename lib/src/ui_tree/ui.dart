@@ -455,6 +455,8 @@ Json tile({required String icon, String? color, Object? summary}) => {
 /// - [title] and [subtitle] may contain `{label}`, `{self}` and `{crumbs}`
 /// - [toolbar] and [toolbarGlobal] take ids of actions
 /// - [search] takes the id of a search
+/// - [searchIsOpen] shows the search field as soon as the place is opened. Else
+///   the user opens it.
 Json rent({
   Object? navLeft,
   Object? navRight,
@@ -465,6 +467,7 @@ Json rent({
   List<String>? toolbarGlobal,
   Object? search,
   Object? searchHint,
+  bool searchIsOpen = false,
   bool crumb = true,
 }) => {
   UiSlot.navLeft: ?_action(navLeft),
@@ -477,7 +480,11 @@ Json rent({
   if (search != null)
     UiSlot.search: search == false
         ? false
-        : {UiKey.tenant: search, UiKey.hint: ?searchHint},
+        : {
+            UiKey.tenant: search,
+            UiKey.hint: ?searchHint,
+            if (searchIsOpen) UiKey.isOpen: true,
+          },
   if (!crumb) UiKey.crumb: false,
 };
 

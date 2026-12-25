@@ -197,6 +197,9 @@ abstract final class UiKey {
   /// What an empty search field says
   static const hint = 'hint';
 
+  /// Is the search field open as soon as the place is opened?
+  static const isOpen = 'isOpen';
+
   /// Does a subtitle show the steps of the workflow?
   static const progress = 'progress';
 

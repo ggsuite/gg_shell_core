@@ -135,6 +135,10 @@ A place rents slots of the shell: the corner buttons, icon, title, subtitle,
 toolbar, search and help. The active places are asked one after the other, the
 most specific first. The first one that has something for a slot gets it.
 
+The search field is closed until the user opens it. A place that is mostly
+searched rents it with `searchIsOpen: true`; the field is then there with the
+place, without taking the focus.
+
 ## Status
 
 New. The API is used by few apps so far. Breaking changes come with a new
