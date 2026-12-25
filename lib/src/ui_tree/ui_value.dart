@@ -46,6 +46,10 @@ enum UiRefusal {
 
   /// The control does not take the value
   notAllowed,
+
+  /// The own value that is stored is of another kind, e.g. a number where
+  /// [UiValue.check] is asked for a text. It has to be reset first.
+  otherKind,
 }
 
 // .............................................................................
@@ -169,9 +173,13 @@ class UiValue {
     if (owner == null) {
       return UiRefusal.nothingChosen;
     }
-    return value == null || isAllowed(this, value)
-        ? null
-        : UiRefusal.notAllowed;
+    if (value == null) {
+      return null;
+    }
+    if (!isAllowed(this, value)) {
+      return UiRefusal.notAllowed;
+    }
+    return _isOfOtherKind(value) ? UiRefusal.otherKind : null;
   }
 
   // ...........................................................................
@@ -230,6 +238,12 @@ class UiValue {
           .where((region) => UiNode(region).kind == UiKind.region)
           .firstOrNull;
 
+  /// The tree replaces a value only by one of the same kind. An inherited
+  /// value is not replaced, so its kind does not matter.
+  bool _isOfOtherKind(Object value) =>
+      isOwn && jsonKindOf(_found?.value) != jsonKindOf(value);
+
+  // ...........................................................................
   Object _normalized(Object value) {
     if (control == UiControl.choice) {
       return options.firstWhere((e) => e[UiKey.value] == value)[UiKey.value]

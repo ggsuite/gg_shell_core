@@ -23,7 +23,7 @@
   "interfaces": {
     // "<repo-a>": "why / API"
     "uses": {
-      "gg_json": "Json, the type of all data in the UI tree",
+      "gg_json": "Json, the type of all data in the UI tree; jsonKindOf",
       "gg_tree": "Tree, inheritance, change listeners: the UI tree",
       "gg_tree_expressions": "RuleBook, Resolver: what a place rents by its kind",
       "gg_tree_supply_chain": "TreeSupplyChain, addTo: values of the tree in the supply chain",

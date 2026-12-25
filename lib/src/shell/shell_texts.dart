@@ -76,6 +76,15 @@ enum ShellText {
     'fr': 'Cette valeur n’est pas autorisée ici.',
   }),
 
+  /// A value of another kind is stored, e.g. a number instead of a text
+  valueOfOtherKind({
+    'en': 'The stored value is of another kind. Reset it first.',
+    'de': 'Der gespeicherte Wert ist von anderer Art. Setze ihn zuerst zurück.',
+    'fr':
+        'La valeur enregistrée est d’un autre type. '
+        'Réinitialisez-la d’abord.',
+  }),
+
   // ######################
   // Said by the widgets
   // ######################

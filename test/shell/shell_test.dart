@@ -4,6 +4,8 @@
 // Use of this source code is governed by terms that can be
 // found in the LICENSE file in the root of this package.
 
+import 'dart:convert';
+
 import 'package:gg_json/gg_json.dart';
 import 'package:gg_shell_core/gg_shell_core.dart';
 import 'package:gg_tree/gg_tree.dart';
@@ -110,6 +112,61 @@ void main() {
       expect(shell.setValue(color, 'blue').isOk, isFalse);
       expect(shell.setValue(color, 'red').isOk, isTrue);
       expect(UiValue(color).value, 'red');
+    });
+
+    test('refuses a value of another kind than the own one', () {
+      // A choice that mixes numbers and a text, below an inherited number
+      final page = Ui.page(
+        'page',
+        label: 'Page',
+        undo: true,
+        values: {},
+        children: [
+          Ui.choice(
+            'rain',
+            label: 'Rain',
+            value: '#rain',
+            options: const [UiOption(1), UiOption(2), UiOption('off')],
+          ),
+        ],
+      );
+      final tree = Ui.app(
+        'app',
+        label: 'App',
+        view: 'start',
+        children: [
+          Ui.page('all', label: 'All', values: {'rain': 1}, children: [page]),
+        ],
+      );
+      final shell = gardenShell(tree: tree)..navigate('/all/page');
+      final rain = page.childByPath('/rain');
+      const text = 'The stored value is of another kind. Reset it first.';
+
+      void expectRefused(Object value) {
+        final before = jsonEncode(tree.toJson());
+        final couldUndo = shell.canUndo;
+        expect(UiValue(rain).check(value), UiRefusal.otherKind);
+        expect(reason(shell.setValue(rain, value)), text);
+        expect(jsonEncode(tree.toJson()), before);
+        expect(shell.canUndo, couldUndo);
+      }
+
+      // An inherited value is not replaced
+      expect(UiValue(rain).value, 1);
+      expect(shell.setValue(rain, 'off').isOk, isTrue);
+      expectRefused(2);
+
+      // After a reset any kind is taken
+      expect(shell.setValue(rain, null).isOk, isTrue);
+      expect(shell.setValue(rain, 2).isOk, isTrue);
+      expectRefused('off');
+
+      // The control is asked first
+      expect(UiValue(rain).check('on'), UiRefusal.notAllowed);
+
+      // Nothing refused is in the history
+      shell.undo();
+      expect(UiValue(rain).isOwn, isFalse);
     });
   });
 

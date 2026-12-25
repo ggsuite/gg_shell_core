@@ -1,16 +1,16 @@
 name: gg_shell_core
 description: "The core of an app shell without Flutter: one tree describes all places, texts and controls; workflows, undo, help, search and control from outside."
-version: 1.2.0
+version: 1.3.0
 repository: https://github.com/ggsuite/gg_shell_core.git
 
 environment:
   sdk: ">=3.14.0 <4.0.0"
 dependencies:
-  gg_json: ^4.3.0
+  gg_json: ^4.4.0
   gg_tree: ^2.9.0
   gg_tree_expressions: ^2.2.0
   gg_tree_supply_chain: ^1.0.0
-  gg_tree_undo: ^1.0.0
+  gg_tree_undo: ^1.0.1
   supply_chain: ^5.7.0
 
 dev_dependencies:
