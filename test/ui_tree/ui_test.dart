@@ -258,5 +258,8 @@ void main() {
     expect(rent(search: 'all', searchHint: 'Find'), {
       'search': {'tenant': 'all', 'hint': 'Find'},
     });
+    expect(rent(search: 'all', searchIsOpen: true), {
+      'search': {'tenant': 'all', 'isOpen': true},
+    });
   });
 }

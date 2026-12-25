@@ -230,6 +230,7 @@ class ShellReader {
             'place': _rents[UiSlot.search]!.place.node.path,
             'hint': _text(value[UiKey.hint] ?? shell.texts[ShellText.search]),
             'isOpen': shell.isSearching,
+            'takesFocus': shell.searchTakesFocus,
           };
   }
 

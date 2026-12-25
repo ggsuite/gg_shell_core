@@ -158,6 +158,16 @@ void main() {
       });
     });
 
+    test('says whether the search field is open and takes the focus', () {
+      Json search() => slots()['search'] as Json;
+      shell.navigate('/beds');
+      expect(search()['isOpen'], isFalse);
+      expect(search()['takesFocus'], isFalse);
+      shell.run('search');
+      expect(search()['isOpen'], isTrue);
+      expect(search()['takesFocus'], isTrue);
+    });
+
     test('contains a question, and what is active', () {
       shell
         ..navigate('/beds/area/soil')

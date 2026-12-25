@@ -369,13 +369,14 @@ class Shell {
 
   // ...........................................................................
   /// Shows or hides the search field. Hiding it clears the text.
-  set isSearching(bool value) {
-    UiNode(tree).setLive(UiLive.isSearching, value ? true : null);
-    _searchTenant = value ? _tenantOfSearch : null;
-    if (!value) {
-      onQuery('');
-    }
-  }
+  set isSearching(bool value) => _search(isOpen: value, takesFocus: value);
+
+  // ...........................................................................
+  /// Does the search field take the focus when it is shown? One the user has
+  /// opened does. One that is open because its place wants it does not: on a
+  /// phone the keyboard would cover the place.
+  bool get searchTakesFocus => _searchTakesFocus;
+  bool _searchTakesFocus = false;
 
   /// The place renting the search right now
   Tree<Json>? get _tenantOfSearch {
@@ -383,8 +384,43 @@ class Shell {
     return rent == null || rent.isEmpty ? null : rent.place.node;
   }
 
-  /// The place the running search belongs to
+  /// Shows the search field without giving it the focus, as a place does that
+  /// rents it with `searchIsOpen`. For a place that rents the search only while
+  /// it is shown, and moves on without the shell.
+  void openSearch() => _search(isOpen: true, takesFocus: false);
+
+  /// The place the search field was shown or hidden for
   Tree<Json>? _searchTenant;
+
+  // ...........................................................................
+  void _search({required bool isOpen, required bool takesFocus}) {
+    _searchTakesFocus = takesFocus;
+    _searchTenant = _tenantOfSearch;
+    UiNode(tree).setLive(UiLive.isSearching, isOpen ? true : null);
+    if (!isOpen) {
+      onQuery('');
+    }
+  }
+
+  // ...........................................................................
+  /// What is typed belongs to the place renting the search. Where another place
+  /// rents it, a running search ends, and that place says whether the field is
+  /// open.
+  void _updateSearch() {
+    final tenant = _tenantOfSearch;
+    if (identical(tenant, _searchTenant)) {
+      return;
+    }
+    if (isSearching) {
+      isSearching = false;
+    }
+    _searchTenant = tenant;
+
+    final value = rents[UiSlot.search]?.value;
+    if (value is Json && value[UiKey.isOpen] == true) {
+      _search(isOpen: true, takesFocus: false);
+    }
+  }
 
   /// Is called with the text the user searches for
   void Function(String query) onQuery = (_) {};
@@ -538,14 +574,11 @@ class Shell {
     }
     _lastPosition = position;
 
-    // A question belongs to the place it was asked at, and what is typed
-    // into the search to the place renting it
+    // A question belongs to the place it was asked at
     if (prompt != null) {
       _dropPrompt();
     }
-    if (isSearching && !identical(_tenantOfSearch, _searchTenant)) {
-      isSearching = false;
-    }
+    _updateSearch();
 
     focus(null);
     _updateFlows();

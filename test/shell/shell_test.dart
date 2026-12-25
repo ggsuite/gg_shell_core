@@ -318,6 +318,93 @@ void main() {
     expect(queries, ['']);
   });
 
+  group('a place that rents the search with searchIsOpen', () {
+    late List<String> queries;
+    setUp(() {
+      queries = [];
+      shell.onQuery = queries.add;
+      at('/beds').data[UiSlot.search] = rent(
+        search: 'beds',
+        searchIsOpen: true,
+      )[UiSlot.search];
+    });
+
+    test('opens with the field open, but does not take the focus', () {
+      shell.navigate('/');
+      expect(shell.isSearching, isFalse);
+      shell.navigate('/beds');
+      expect(shell.isSearching, isTrue);
+      expect(shell.searchTakesFocus, isFalse);
+      // A text of a link is still there
+      expect(queries, isEmpty);
+    });
+
+    test('keeps the field as the user wants it until it is left', () {
+      shell
+        ..navigate('/beds')
+        ..run('search');
+      expect(shell.isSearching, isFalse);
+
+      // Another page below it, the same search
+      shell.navigate('/beds/area/soil');
+      expect(shell.isSearching, isFalse);
+
+      // What the user opens takes the focus
+      shell.run('search');
+      expect(shell.isSearching, isTrue);
+      expect(shell.searchTakesFocus, isTrue);
+
+      // Opened again the place decides again
+      shell
+        ..run('search')
+        ..navigate('/')
+        ..navigate('/beds');
+      expect(shell.isSearching, isTrue);
+      expect(shell.searchTakesFocus, isFalse);
+    });
+
+    test('gets a field without the text of the place before', () {
+      shell
+        ..navigate('/')
+        ..run('search')
+        ..navigate('/beds');
+      expect(shell.isSearching, isTrue);
+      expect(shell.searchTakesFocus, isFalse);
+      expect(queries, ['']);
+
+      // The place after it did not ask for an open field
+      shell.navigate('/');
+      expect(shell.isSearching, isFalse);
+      expect(queries, ['', '']);
+    });
+
+    test('is left by the second escape, the first one closes the field', () {
+      shell
+        ..navigate('/beds/area/soil')
+        ..escape();
+      expect(shell.isSearching, isFalse);
+      expect(shell.navigation.positions['main'], startsWith('/beds'));
+    });
+  });
+
+  test('openSearch() shows the field without the focus', () {
+    shell.openSearch();
+    expect(shell.isSearching, isTrue);
+    expect(shell.searchTakesFocus, isFalse);
+
+    // It belongs to the place renting the search now
+    shell.navigate('/beds');
+    expect(shell.isSearching, isFalse);
+  });
+
+  test('a search the user has opened stays while its place stays', () {
+    shell
+      ..run('search')
+      ..navigate('/plan');
+    expect(shell.isSearching, isTrue);
+    expect(shell.searchTakesFocus, isTrue);
+  });
+
   test('hover(element) shows a help for a while, focus(element) stays', () {
     final water = at('/beds/water');
     final mulch = at('/beds/mulch');
