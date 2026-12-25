@@ -284,10 +284,9 @@ packages:
   gg_json:
     dependency: "direct main"
     description:
-      name: gg_json
-      sha256: a6094996fcb1aa36f209060f0db1fefcd02fcd11649491763138331eb5dac253
-      url: "https://pub.dev"
-    source: hosted
+      path: "../gg_json"
+      relative: true
+    source: path
     version: "4.3.0"
   gg_log:
     dependency: transitive
@@ -340,10 +339,9 @@ packages:
   gg_tree_undo:
     dependency: "direct main"
     description:
-      name: gg_tree_undo
-      sha256: "84e67b7ae3d8dd0c1f9f452c375fd70e8e5f5cebd49039d5cfc5e5aa31b7d8de"
-      url: "https://pub.dev"
-    source: hosted
+      path: "../gg_tree_undo"
+      relative: true
+    source: path
     version: "1.0.0"
   glob:
     dependency: transitive
