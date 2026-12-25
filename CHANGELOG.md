@@ -4,10 +4,10 @@
 
 ### Changed
 
-- Refuse a value of another kind with a reason
-
-Add UiRefusal.otherKind and ShellText.valueOfOtherKind in English, German and French
-Let Shell.setValue answer instead of throwing when the own value is of another kind
+- Refuse a value of another kind with a reason: `Shell.setValue` answers instead
+  of throwing when the own value is of another kind
+- Add `UiRefusal.otherKind`, and `ShellText.valueOfOtherKind` in English, German
+  and French. A `switch` over all values of these enums has one case more
 
 ## 1.2.0 - 2026-12-25
 
