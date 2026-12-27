@@ -57,5 +57,16 @@ void main() {
       expect(flow.statusOf(source, 'pending'), StepStatus.pending);
       expect(flow.statusOf(flow.steps.last, null), StepStatus.pending);
     });
+
+    test('start and result are what a flow was given and hands back', () {
+      final tap = tree.childByPath('/plan/setup/taps/addTap');
+      expect(UiFlow(tap).start, isNull);
+      UiNode(tap).setLive(UiLive.start, {'at': 'well'});
+      expect(UiFlow(tap).start, {'at': 'well'});
+      UiFlow(tap).result = 3;
+      expect(UiFlow(tap).result, 3);
+      UiFlow(tap).result = null;
+      expect(UiFlow(tap).result, isNull);
+    });
   });
 }

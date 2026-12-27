@@ -10,6 +10,7 @@ import 'package:gg_tree/gg_tree.dart';
 import 'package:test/test.dart';
 
 import '../garden.dart';
+import '../greenhouse.dart';
 
 void main() {
   final tree = gardenTree();
@@ -120,5 +121,36 @@ void main() {
         ['/a/p', '/a', '/b/p', '/b', '/'],
       );
     });
+  });
+
+  test('a sheet comes before what it covers, not before what has priority', () {
+    final shell = greenhouseShell()..navigate('/beds/area/tools');
+    expect(
+      [for (final e in shell.navigation.places) e.node.path],
+      [
+        '/beds/plants/rose',
+        '/beds/plants',
+        '/beds/area/tools/box',
+        '/beds/area/tools',
+        '/beds/area/overview',
+        '/beds/area',
+        '/beds',
+        '/',
+      ],
+    );
+  });
+
+  test('coveringRegions(place, before) names what has to be closed', () {
+    final tree = greenhouseTree();
+    final position = TreeNavigation(tree)
+      ..open(tree.childByPath('/beds/area/tools'));
+    final tools = tree.childByPath('/beds/area/tools');
+    Iterable<String> covering(String path) =>
+        position.coveringRegions(tree.childByPath(path)).map((e) => e.path);
+    expect(covering('/beds/area/soil'), ['/beds/area/tools']);
+    expect(covering('/beds/plants/rose'), isEmpty);
+    expect(position.coveringRegions(null, before: [tools]), isEmpty);
+    position.open(tree.childByPath('/plan'));
+    expect(position.coveringRegions(null, before: [tools]), [tools]);
   });
 }

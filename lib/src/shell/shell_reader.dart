@@ -11,6 +11,7 @@ import '../ui_tree/ui_node.dart';
 import '../ui_tree/ui_text.dart';
 import '../ui_tree/ui_value.dart' as ui show elementsOf;
 import '../ui_tree/ui_value.dart';
+import '../workflow/steps_page.dart';
 import '../workflow/ui_flow.dart';
 import 'place.dart';
 import 'shell.dart';
@@ -213,10 +214,16 @@ class ShellReader {
       return null;
     }
 
+    final place = _rents[UiSlot.subtitle]!.place.node;
     final hasProgress = value is Json && value[UiKey.progress] == true;
+    final action = !hasProgress
+        ? null
+        : value[UiKey.action] as String? ??
+              (StepsPage.of(place) == null ? null : StepsPage.action);
     return {
       'text': _filled(UiSlot.subtitle, hasProgress ? value[UiKey.text] : value),
-      if (hasProgress) 'steps': _stepsOf(_rents[UiSlot.subtitle]!.place.node),
+      if (hasProgress) 'steps': _stepsOf(place),
+      if (action != null) 'action': _describeAction(action, place),
     };
   }
 
@@ -265,6 +272,7 @@ class ShellReader {
           'path': step.path,
           'label': _text(UiNode(step).label),
           'status': flow.statusOf(step, shell.reportOf(step)?.status).name,
+          if (shell.lockOf(step) case final reason?) 'lockedBy': _text(reason),
         },
     ];
   }
@@ -318,10 +326,13 @@ class ShellReader {
 
   // ...........................................................................
   /// The places the user can open from [place]
-  static Iterable<Tree<Json>> _targetsOf(Tree<Json> place) sync* {
-    final region = UiNode(place).upwards
-        .where((e) => UiNode(e).kind == UiKind.region)
-        .firstOrNull;
+  Iterable<Tree<Json>> _targetsOf(Tree<Json> place) sync* {
+    final region = UiNode(place).region;
+    final workflow = StepsPage.workflowOf(place);
+    if (workflow != null) {
+      yield* UiFlow(workflow).steps.where((e) => shell.lockOf(e) == null);
+      return;
+    }
 
     if (UiNode(place).kind == UiKind.item && region != null) {
       yield* region.lsNodesWhere(

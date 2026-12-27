@@ -27,4 +27,5 @@ export 'src/ui_tree/ui_node.dart';
 export 'src/ui_tree/ui_rules.dart';
 export 'src/ui_tree/ui_text.dart';
 export 'src/ui_tree/ui_value.dart';
+export 'src/workflow/steps_page.dart';
 export 'src/workflow/ui_flow.dart';

@@ -112,6 +112,8 @@ Dieser Wert ist hier nicht erlaubt.
   refuses a text over an own number and says so. Reset the value first, by
   setting null
 - The search walks the whole tree. Many thousand nodes would need an index
+- A flow that is open when the app is closed is there again afterwards, but who
+  has opened it is forgotten: nobody gets its result
 - It ships its own texts in English, German and French. Add others with
   `ShellTexts`
 
@@ -122,17 +124,18 @@ Dieser Wert ist hier nicht erlaubt.
 
 ## How it works
 
-| Part         | What it holds                                                 |
-| ------------ | ------------------------------------------------------------- |
-| `Ui`         | functions that describe apps, places, workflows and controls  |
-| `UiKey`      | the schema of the tree: every key as a constant               |
-| `UiCheck`    | finds missing texts, unknown actions and values nobody owns   |
-| `Shell`      | the commands: navigate, run an action, set a value, undo      |
+| Part          | What it holds                                                   |
+| ------------- | --------------------------------------------------------------- |
+| `Ui`          | functions that describe apps, places, workflows and controls    |
+| `UiKey`       | the schema of the tree: every key as a constant                 |
+| `UiCheck`     | finds missing texts, unknown actions and values nobody owns     |
+| `Shell`       | the commands: navigate, run an action, set a value, undo        |
 | `ShellReader` | what the shell shows: its slots, the active places and elements |
-| `UiFlow`     | the steps of a workflow and their status                      |
-| `searchTree` | finds places and controls in all languages of the user        |
-| `ShellSupply` | the interface to the outside, as a scope of a supply chain   |
-| `ShellRemote` | operates a shell through that interface                      |
+| `UiFlow`      | the steps of a workflow and their status, its start and result  |
+| `StepsPage`   | the page with all steps of a workflow                           |
+| `searchTree`  | finds places and controls in all languages of the user          |
+| `ShellSupply` | the interface to the outside, as a scope of a supply chain      |
+| `ShellRemote` | operates a shell through that interface                         |
 
 A place rents slots of the shell: the corner buttons, icon, title, subtitle,
 toolbar, search and help. The active places are asked one after the other, the
@@ -141,6 +144,57 @@ most specific first. The first one that has something for a slot gets it.
 The search field is closed until the user opens it. A place that is mostly
 searched rents it with `searchIsOpen: true`; the field is then there with the
 place, without taking the focus.
+
+### Pages from below
+
+A `Ui.sheet` is a region that lies over the place it hangs on. What is beside
+that place stays in use. Its first page has a button that only closes it: every
+change stays, and the page below is there again as it was.
+
+```dart
+Ui.region('editor', label: 'Editor', children: [
+  Ui.page('soil', label: 'Soil'),
+  Ui.sheet('tools', label: 'Tools', children: [
+    Ui.page('shed', label: 'Shed'),
+    Ui.page('rake', label: 'Rake'), // from the side, and back to the shed
+  ]),
+]);
+```
+
+It has an address of its own, e.g. `/beds?editor=soil&tools=shed`. Whoever opens
+a page below the sheet closes it. An overlay in contrast covers everything.
+
+### A workflow over any page
+
+A child workflow or dialog in a sheet can be opened from several places:
+
+```dart
+shell.openFlow(
+  tree.childByPath('/plants/plant'),
+  start: {'color': 'red'},
+  onResult: (name) => shell.setValue(plant, name),
+);
+```
+
+- Its `onStart` reads `UiFlow(place).start`, its `onConfirm` sets
+  `UiFlow(place).result`
+- Confirmed, all changes including those of `onResult` are one step of undo.
+  Cancelled, nothing is left
+- Afterwards the user is where the flow was opened. A workflow there keeps its
+  step, its answers and its dots
+
+### All steps of a workflow
+
+`StepsPage.addTo(tree, label: …)` gives every workflow with several steps a page
+that lists them, in a sheet over the workflow. The action `workflow.steps` opens
+it. `Shell.openStep` goes to any step, also to one the user has never seen. Only
+what lies behind a step with a missing answer is locked, and `Shell.lockOf` says
+what is missing: the `blockedBy` of its `StepReport`.
+
+### Back
+
+`Shell.back` goes back one level, as the back button of a phone does, and
+returns false at the start of the app.
 
 ## Status
 

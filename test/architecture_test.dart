@@ -13,7 +13,7 @@ void main() {
   const allowed = {
     'ui_tree': <String>{},
     'workflow': {'ui_tree'},
-    'search': {'ui_tree'},
+    'search': {'ui_tree', 'workflow'},
     'shell': {'ui_tree', 'workflow'},
     'supply': {'ui_tree', 'shell'},
     'automation': {'supply'},

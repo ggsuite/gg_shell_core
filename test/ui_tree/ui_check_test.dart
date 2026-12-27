@@ -50,6 +50,15 @@ void main() {
       expect(check.missingTranslations, ['/#label: fr']);
     });
 
+    test('finds an unknown action of a subtitle', () {
+      final tree = Ui.page(
+        'page',
+        label: 'Page',
+        rents: rent(subtitle: {'progress': true, 'action': 'fly'}),
+      );
+      expect(UiCheck(tree).errors, ['/: there is no action "fly"']);
+    });
+
     test('finds unknown actions and values nobody owns', () {
       final tree = Ui.page(
         'page',

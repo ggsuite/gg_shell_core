@@ -68,7 +68,13 @@ class TreeNavigation extends UiPosition {
       return false;
     }
 
-    _closeOverlays(except: targets);
+    // A link names every overlay and sheet it wants to be open
+    final kept = {for (final node in targets) ...UiNode(node).upwards};
+    for (final region in openRegions.toList()) {
+      if (UiNode(region).isClosable && !kept.contains(region)) {
+        _activate(region, null);
+      }
+    }
     targets.forEach(_show);
     refresh();
     return true;
@@ -77,23 +83,28 @@ class TreeNavigation extends UiPosition {
   // ...........................................................................
   @override
   void open(Tree<Json> node) {
-    final place = UiNode(node).upwards.firstWhere(
+    final found = UiNode(node).upwards.firstWhere(
       (e) => _isRoute(e) || UiNode(e).kind == UiKind.region,
       orElse: () => tree,
     );
 
-    // Who opens a place wants to see it. So no overlay may cover it.
-    _closeOverlays(except: [place]);
+    // A region that can be closed is opened at its first place
+    final place = UiNode(found).isClosable
+        ? found.children.where(_isRoute).firstOrNull ?? found
+        : found;
+
+    final before = openRegions.toList();
     _show(place);
+    for (final region in coveringRegions(place, before: before)) {
+      _activate(region, null);
+    }
     refresh();
   }
 
   // ...........................................................................
   @override
   void close(Tree<Json> node) {
-    final region = UiNode(node).upwards
-        .where((e) => UiNode(e).kind == UiKind.region)
-        .firstOrNull;
+    final region = UiNode(node).region;
     if (region != null) {
       _activate(region, null);
       refresh();
@@ -102,7 +113,7 @@ class TreeNavigation extends UiPosition {
 
   // ...........................................................................
   /// Completes the position: every active path ends at a page, and every
-  /// region that is no overlay shows a place. Call it when app data have
+  /// region that cannot be closed shows a place. Call it when app data have
   /// changed that decide whether a step is skipped.
   void refresh() => _complete(tree);
 
@@ -111,13 +122,7 @@ class TreeNavigation extends UiPosition {
   // ######################
 
   // ...........................................................................
-  static bool _isRoute(Tree<Json> node) =>
-      !UiNode(node).isHidden &&
-      !const {
-        UiKind.element,
-        UiKind.data,
-        UiKind.region,
-      }.contains(UiNode(node).kind);
+  static bool _isRoute(Tree<Json> node) => UiNode(node).isPlace;
 
   // ...........................................................................
   static Tree<Json>? _routeAt(Tree<Json> region, String path) {
@@ -151,16 +156,6 @@ class TreeNavigation extends UiPosition {
   }
 
   // ...........................................................................
-  void _closeOverlays({required List<Tree<Json>> except}) {
-    final kept = {for (final node in except) ...UiNode(node).upwards};
-    for (final region in openRegions.toList()) {
-      if (UiNode(region).isOverlay && !kept.contains(region)) {
-        _activate(region, null);
-      }
-    }
-  }
-
-  // ...........................................................................
   static void _complete(Tree<Json> region) {
     // A step that is left out now cannot be shown any longer
     final active = UiNode(activeNodeOf(region)).upwards.toList();
@@ -171,7 +166,7 @@ class TreeNavigation extends UiPosition {
     }
 
     var node = activeNodeOf(region);
-    final isClosed = UiNode(node).isOverlay;
+    final isClosed = UiNode(node).isClosable;
     while (!isClosed && !UiNode(node).isPage) {
       final first = node.children.where(_isRoute).firstOrNull;
       if (first == null) {

@@ -10,6 +10,7 @@ import 'package:gg_tree/gg_tree.dart';
 import '../ui_tree/ui_node.dart';
 import '../ui_tree/ui_text.dart';
 import '../ui_tree/ui_value.dart';
+import '../workflow/steps_page.dart';
 
 // #############################################################################
 /// A place or element that was found
@@ -72,9 +73,12 @@ List<SearchHit> searchTree(
       ]);
     },
     where: (node) => UiNode(node).kind != UiKind.region,
-    // Data are no places, and a step that is left out cannot be opened
+    // Data are no places, and a step that is left out cannot be opened. The
+    // steps of a workflow are found themselves, not the page listing them.
     stopBefore: (node) =>
-        UiNode(node).kind == UiKind.data || UiNode(node).isHidden,
+        UiNode(node).kind == UiKind.data ||
+        UiNode(node).isHidden ||
+        StepsPage.workflowOf(node) != null,
   );
 
   // The sort must be stable, so that equal hits stay in the order of the tree

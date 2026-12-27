@@ -4,6 +4,7 @@
 // Use of this source code is governed by terms that can be
 // found in the LICENSE file in the root of this package.
 
+import '../workflow/steps_page.dart';
 import '../workflow/ui_flow.dart';
 import 'shell_action.dart';
 import 'shell_texts.dart';
@@ -40,11 +41,21 @@ Map<String, ShellAction> coreActionsOf(ShellTexts texts) => {
   'workflow.leave': ShellAction(
     icon: 'chevronLeft',
     label: texts[ShellText.leaveWorkflow],
+    run: (c) => c.shell.leaveFlow(c.place),
+  ),
+  StepsPage.action: ShellAction(
+    // The dots of the workflow are its button. So no look has to bring an icon.
+    icon: 'check',
+    label: texts[ShellText.allSteps],
+    help: texts[ShellText.allStepsHelp],
+    blockedBy: (c) =>
+        StepsPage.of(c.place) == null ? texts[ShellText.noSuchPlace] : null,
+    isActive: _isStepsPageOpen,
     run: (c) {
-      final above = c.shell.navigation.above(c.place);
-      if (above != null) {
-        c.shell.navigation.open(above);
-      }
+      final page = StepsPage.of(c.place)!;
+      _isStepsPageOpen(c)
+          ? c.shell.navigation.close(page)
+          : c.shell.navigation.open(page);
     },
   ),
   'workflow.next': ShellAction(
@@ -99,6 +110,12 @@ Map<String, ShellAction> coreActionsOf(ShellTexts texts) => {
     run: (c) => c.shell.isSearching = !c.shell.isSearching,
   ),
 };
+
+// .............................................................................
+bool _isStepsPageOpen(ActionContext context) {
+  final page = StepsPage.of(context.place);
+  return context.shell.navigation.places.any((e) => identical(e.node, page));
+}
 
 // .............................................................................
 /// Why the user cannot go on from the current step of a workflow

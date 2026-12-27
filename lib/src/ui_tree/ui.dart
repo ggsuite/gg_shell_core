@@ -210,6 +210,38 @@ abstract final class Ui {
   );
 
   // ...........................................................................
+  /// Pages that come from below and lie over the place the sheet hangs on.
+  /// What is beside that place stays where it is and can be used.
+  ///
+  /// The first page has a button that only closes the sheet: every change
+  /// stays, and the user is back at the page that was there before. The other
+  /// pages come from the side and lead back to the first one.
+  ///
+  /// A child workflow or dialog in a sheet can be opened from several places,
+  /// see `Shell.openFlow`.
+  ///
+  /// It is a region of its own, so its position is a part of the address:
+  /// `/beds/south?tools=rake`.
+  /// - [keepsHistory] Can the browser go back through it?
+  static Tree<Json> sheet(
+    String key, {
+    required Object label,
+    bool keepsHistory = true,
+    Json rents = const {},
+    required List<Tree<Json>> children,
+  }) => _node(
+    key,
+    UiKind.region,
+    label: label,
+    children: children,
+    data: {
+      UiKey.presentation: UiKey.sheet,
+      if (!keepsHistory) UiKey.keepsHistory: false,
+      ...rents,
+    },
+  );
+
+  // ...........................................................................
   /// A place that is chosen and not opened, with the data of the app
   static Tree<Json> item(
     String key, {

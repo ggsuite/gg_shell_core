@@ -40,6 +40,24 @@ void main() {
       expect(main(), '/plan');
     });
 
+    test('workflow.steps opens the page with all steps, and closes it', () {
+      expect(
+        shell.textOf(shell.blockedBy(StepsPage.action, at('/plan/setup'))),
+        'There is no such place.',
+      );
+      StepsPage.addTo(shell.tree, label: 'All steps');
+      shell
+        ..navigate('/plan/setup')
+        ..run(StepsPage.action);
+      final page = StepsPage.of(at('/plan/setup'))!;
+      expect(shell.navigation.positions['setupSteps'], page.path);
+      final action = shell.actions[StepsPage.action]!;
+      expect(action.isActive!(on('/plan/setup')), isTrue);
+      shell.run(StepsPage.action);
+      expect(action.isActive!(on('/plan/setup')), isFalse);
+      expect(main(), '/plan/setup/source');
+    });
+
     test('do nothing where there is nowhere to go', () {
       shell.navigate('/plan/setup/source');
       shell.actions['workflow.back']!.run(on('/plan/setup'));

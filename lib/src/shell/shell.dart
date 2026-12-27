@@ -12,6 +12,7 @@ import '../ui_tree/ui_node.dart';
 import '../ui_tree/ui_rules.dart';
 import '../ui_tree/ui_text.dart';
 import '../ui_tree/ui_value.dart';
+import '../workflow/steps_page.dart';
 import '../workflow/ui_flow.dart';
 import 'place.dart';
 import 'shell_action.dart';
@@ -246,9 +247,14 @@ class Shell {
     _isEditing = true;
     try {
       final step = UndoStep.record(tree, change, isRecorded: _isAppData);
-      final place = _historyPlaceOf(step);
+      final owner = _ownerOf(step);
+      final flow = navigation.places.modal.firstOrNull?.node;
+      final place = flow ?? owner;
       if (place != null && !_isChangeDropped) {
         _historyOf(place).add(step, gesture: gesture);
+      }
+      if (flow != null) {
+        _owners[flow] ??= owner;
       }
     } finally {
       _isEditing = false;
@@ -302,8 +308,90 @@ class Shell {
   }
 
   // ######################
+  // Steps
+  // ######################
+
+  // ...........................................................................
+  /// Why a step cannot be opened yet: what is missing in the first step before
+  /// it that cannot be left. Null if it can be opened. The step where something
+  /// is missing can be, and so can the one the user is at.
+  Object? lockOf(Tree<Json> step) {
+    final flow = UiFlow(step.parent!);
+    return identical(step, flow.current)
+        ? null
+        : flow.steps
+              .takeWhile((e) => !identical(e, step))
+              .map((e) => reportOf(e)?.blockedBy)
+              .nonNulls
+              .firstOrNull;
+  }
+
+  // ...........................................................................
+  /// Goes to any step of a workflow, whether the user has been there or not.
+  /// What was entered stays. A step behind a missing answer is refused, see
+  /// [lockOf].
+  ShellResult openStep(Tree<Json> step) {
+    final reason = lockOf(step);
+    if (reason != null) {
+      return ShellResult.refused(reason);
+    }
+    navigation.open(step);
+    _onNavigated();
+    return const ShellResult.ok();
+  }
+
+  // ######################
   // Child workflows
   // ######################
+
+  // ...........................................................................
+  /// Opens a child workflow or dialog over the place the user is at. When it
+  /// ends, that place is there again as it was: a workflow keeps its step, its
+  /// answers and its dots.
+  ///
+  /// The flow may lie anywhere, e.g. in a [Ui.sheet] that hangs above all
+  /// places needing it. It must not be open already.
+  /// - [start] What the flow begins with, as JSON. Its `onStart` reads it from
+  ///   [UiFlow.start].
+  /// - [onResult] Is called when the flow is confirmed, with its
+  ///   [UiFlow.result]. What it changes with [edit] or [setValue] is one step
+  ///   of undo together with the changes of the flow. It is not called when the
+  ///   user leaves the flow otherwise.
+  ShellResult openFlow(
+    Tree<Json> flow, {
+    Object? start,
+    void Function(Object? result)? onResult,
+  }) {
+    if (navigation.places.any((e) => identical(e.node, flow))) {
+      return ShellResult.refused(texts[ShellText.notOffered]);
+    }
+
+    final before = _openPages();
+    UiNode(flow)
+      ..setLive(UiLive.start, start)
+      ..setLive(UiLive.result, null);
+    navigation.open(flow);
+
+    final after = _openPages();
+    final region = UiNode(flow).region;
+    _calls[flow] = _FlowCall(
+      opened: [
+        for (final open in after.keys.nonNulls)
+          if (UiNode(open).isClosable && !before.containsKey(open)) open,
+      ],
+      pages: [
+        ?before[region],
+        // What had to be closed, so that the flow can be seen. A sheet comes
+        // after what it covers.
+        for (final MapEntry(key: open, value: page)
+            in before.entries.toList().reversed)
+          if (open != region && !after.containsKey(open)) page,
+      ],
+      onResult: onResult,
+    );
+    _onNavigated();
+    return const ShellResult.ok();
+  }
 
   // ...........................................................................
   /// Leaves a child workflow or dialog. All changes made in it are lost.
@@ -316,26 +404,62 @@ class Shell {
       _histories[place]?.undoAll();
       _histories[place] = null;
     }
-    _leaveFlow(flow);
+    leaveFlow(flow);
   }
 
   // ...........................................................................
   /// Leaves a workflow or dialog. The changes made in a child workflow
   /// become a single step in the history of the place below.
-  void confirmFlow(Tree<Json> flow) {
+  /// - [result] What the flow hands back to whoever has opened it with
+  ///   [openFlow]. Its `onConfirm` can set it as well, see [UiFlow.result].
+  void confirmFlow(Tree<Json> flow, {Object? result}) {
+    if (result != null) {
+      UiFlow(flow).result = result;
+    }
+
     final onConfirm = flow.data[UiKey.onConfirm] as String?;
+    final onResult = _calls[flow]?.onResult;
     if (onConfirm != null) {
       edit(
         () => actions[onConfirm]!.run(ActionContext(shell: this, place: flow)),
       );
     }
-    _leaveFlow(flow);
+    if (onResult != null) {
+      edit(() => onResult(UiFlow(flow).result));
+    }
+    leaveFlow(flow);
+  }
+
+  // ...........................................................................
+  /// Goes to the place below a workflow or dialog, and changes nothing else
+  void leaveFlow(Tree<Json> flow) {
+    final call = _calls[flow];
+    if (call != null) {
+      _returnFrom(flow, call);
+      return;
+    }
+
+    // An overlay or a sheet that starts with the flow has nothing below it
+    final parent = flow.parent;
+    final isStart =
+        parent != null &&
+        UiNode(parent).isClosable &&
+        identical(parent.children.firstWhere((e) => UiNode(e).isPlace), flow);
+    if (isStart) {
+      navigation.close(flow);
+      return;
+    }
+
+    final below = UiNode(flow).isModal ? parent : navigation.above(flow);
+    if (below != null) {
+      navigation.open(below);
+    }
   }
 
   // ...........................................................................
   /// Leaves whatever lies on top: a question, the search, a child workflow
-  /// from any of its steps, or an overlay. On a desktop the escape key does
-  /// it.
+  /// from any of its steps, a sheet or an overlay. On a desktop the escape key
+  /// does it.
   void escape() {
     if (prompt != null) {
       answer(yes: false);
@@ -350,7 +474,7 @@ class Shell {
       final node = UiNode(place.node);
       if (node.isModal) {
         cancelFlow(place.node);
-      } else if (node.isOverlay) {
+      } else if (node.isClosable) {
         navigation.close(place.node);
       } else {
         continue;
@@ -358,6 +482,20 @@ class Shell {
       _onNavigated();
       return;
     }
+  }
+
+  // ...........................................................................
+  /// Can [back] go anywhere? At the start of the app it cannot.
+  bool get canGoBack => _hasUserOpened || _wayBack != null;
+
+  // ...........................................................................
+  /// Goes back one level, as the back button of a phone does: it says no to a
+  /// question, ends a search the user has opened, and else does what the left
+  /// corner button does. Returns false at the start of the app.
+  bool back() {
+    final wayBack = _hasUserOpened ? escape : _wayBack;
+    wayBack?.call();
+    return wayBack != null;
   }
 
   // ######################
@@ -461,6 +599,12 @@ class Shell {
   /// was removed keeps it while an undo step can still bring it back.
   final Expando<UndoHistory> _histories = Expando();
   List<Tree<Json>> _openFlows = const [];
+
+  /// The places the data belong to that were changed first in an open flow
+  final Expando<Tree<Json>> _owners = Expando();
+
+  /// Who has opened the flows that are open
+  final Map<Tree<Json>, _FlowCall> _calls = {};
   ActionContext? _prompt;
   Tree<Json>? _tapped;
   bool _isEditing = false;
@@ -484,15 +628,12 @@ class Shell {
   }
 
   // ...........................................................................
-  /// The place a step goes into the history of, or null if nobody keeps one
-  Tree<Json>? _historyPlaceOf(UndoStep step) {
-    final modal = navigation.places.modal.firstOrNull?.node;
-    final changed = step.place;
-    return modal ??
-        (changed == null
-            ? null
-            : UiNode(changed).upwards.where(_keepsHistory).firstOrNull);
-  }
+  /// The place the data belong to a step has changed, or null if none of the
+  /// places above them keeps a history
+  static Tree<Json>? _ownerOf(UndoStep step) => switch (step.place) {
+    null => null,
+    final changed => UiNode(changed).upwards.where(_keepsHistory).firstOrNull,
+  };
 
   // ...........................................................................
   static bool _keepsHistory(Tree<Json> place) => UiNode(place).hasUndo;
@@ -505,9 +646,19 @@ class Shell {
       .firstWhere(_hasHistory, orElse: () => tree);
 
   // ...........................................................................
-  /// The place a child workflow hands its changes over to
-  Tree<Json>? _undoPlaceBelow(Tree<Json> flow) =>
-      flow.ancestors().where(_hasHistory).firstOrNull;
+  /// The place a child workflow hands its changes over to. A sheet may lie over
+  /// a place it does not belong to. So what is changed in it goes to the flow
+  /// below, else to the place the data belong to.
+  /// - [below] The flows that were open below
+  Tree<Json>? _undoPlaceBelow(
+    Tree<Json> flow, {
+    required Iterable<Tree<Json>> below,
+  }) {
+    final above = flow.ancestors();
+    return above.any((e) => UiNode(e).isSheet)
+        ? below.firstOrNull ?? _owners[flow]
+        : above.where(_hasHistory).firstOrNull;
+  }
 
   // ...........................................................................
   static bool _hasHistory(Tree<Json> place) =>
@@ -525,6 +676,7 @@ class Shell {
         place == null || identical(candidate, place);
     bool names(Object? value) => switch (value) {
       {UiKey.action: final String action} => action == id,
+      {UiKey.progress: true} => id == StepsPage.action,
       List() => value.contains(id),
       _ => false,
     };
@@ -548,13 +700,60 @@ class Shell {
   }
 
   // ...........................................................................
-  void _leaveFlow(Tree<Json> flow) {
-    final target = UiNode(flow).isModal ? flow.parent! : null;
-    final above = target ?? navigation.above(flow);
-    if (above != null) {
-      navigation.open(above);
+  /// The region of a place, null for the main one, with the page it shows
+  Map<Tree<Json>?, Tree<Json>> _openPages() => {
+    for (final place in navigation.places)
+      if (identical(place.node, place.active))
+        UiNode(place.node).region: place.node,
+  };
+
+  // ...........................................................................
+  /// Brings back what was there before a flow was opened
+  void _returnFrom(Tree<Json> flow, _FlowCall call) {
+    call.opened.forEach(navigation.close);
+    for (final page in call.pages) {
+      // The flow may have removed it
+      if (identical(page.root, tree)) {
+        navigation.open(page);
+      }
     }
+    _onNavigated();
   }
+
+  // ...........................................................................
+  /// Does a question wait, or has the user opened the search?
+  bool get _hasUserOpened =>
+      prompt != null || (isSearching && searchTakesFocus);
+
+  // ...........................................................................
+  /// What leads back from where the user is. Null at the start of the app: the
+  /// left corner button does something else there, if there is one.
+  void Function()? get _wayBack {
+    final left = rents[UiSlot.navLeft];
+    if (left?.value case {UiKey.action: final String action}
+        when _isAwayFromStart(left!.place)) {
+      return () => run(action, place: left.place.node);
+    }
+
+    // A place without that button must not lock the user in
+    final places = navigation.places;
+    if (places.any((e) => _liesOver(e.node))) {
+      return escape;
+    }
+    final above = navigation.above(places.last.active);
+    return above == null ? null : () => navigate(above.path);
+  }
+
+  // ...........................................................................
+  bool _isAwayFromStart(Place place) =>
+      UiNode(place.node).upwards.any(_liesOver) ||
+      navigation.above(place.active) != null ||
+      UiNode(place.node).kind == UiKind.workflow &&
+          !UiFlow(place.node).isAtFirst;
+
+  // ...........................................................................
+  static bool _liesOver(Tree<Json> node) =>
+      UiNode(node).isModal || UiNode(node).isClosable;
 
   // ...........................................................................
   void _writeFocus(Tree<Json>? element) =>
@@ -583,9 +782,24 @@ class Shell {
 
     focus(null);
     _updateFlows();
-    for (final place in navigation.places) {
-      if (UiNode(place.node).kind == UiKind.workflow) {
-        UiFlow(place.node).markVisited();
+    final places = [for (final place in navigation.places) place.node];
+    for (final place in places) {
+      if (UiNode(place).kind == UiKind.workflow) {
+        UiFlow(place).markVisited();
+      }
+    }
+    _forgetCalls(except: places);
+  }
+
+  // ...........................................................................
+  /// Forgets who has opened a flow that was left, and what it was opened with
+  void _forgetCalls({required List<Tree<Json>> except}) {
+    for (final flow in _calls.keys.toList()) {
+      if (!except.contains(flow)) {
+        _calls.remove(flow);
+        UiNode(flow)
+          ..setLive(UiLive.start, null)
+          ..setLive(UiLive.result, null);
       }
     }
   }
@@ -597,18 +811,25 @@ class Shell {
   void _updateFlows() {
     final open = [for (final place in navigation.places.modal) place.node];
 
-    final closed = _openFlows.where((e) => !open.contains(e)).toList();
-    final opened = open.where((e) => !_openFlows.contains(e)).toList();
+    final before = _openFlows;
+    final closed = before.where((e) => !open.contains(e)).toList();
+    final opened = open.where((e) => !before.contains(e)).toList();
     _openFlows = open;
 
     for (final flow in closed) {
       final step = _histories[flow]?.takeAll();
-      final below = _undoPlaceBelow(flow);
+      final below = _undoPlaceBelow(
+        flow,
+        below: before.skip(before.indexOf(flow) + 1),
+      );
       _histories[flow] = null;
+      _owners[flow] = null;
       if (step != null && below != null) {
         _historyOf(below).add(step);
       }
-      UiNode(flow).setLive(UiLive.visited, null);
+      UiNode(flow)
+        ..setLive(UiLive.visited, null)
+        ..setLive(UiLive.result, null);
     }
 
     // However the user got there, a flow starts with what it has prepared
@@ -621,6 +842,25 @@ class Shell {
       }
     }
   }
+}
+
+// #############################################################################
+/// Who has opened a flow
+class _FlowCall {
+  const _FlowCall({
+    required this.opened,
+    required this.pages,
+    required this.onResult,
+  });
+
+  /// The overlays and sheets that were opened with the flow
+  final List<Tree<Json>> opened;
+
+  /// The pages to go back to, the one of the region of the flow first
+  final List<Tree<Json>> pages;
+
+  /// Takes what the flow hands back
+  final void Function(Object? result)? onResult;
 }
 
 // #############################################################################

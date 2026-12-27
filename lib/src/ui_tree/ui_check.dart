@@ -109,7 +109,7 @@ class UiCheck {
     final ids = [
       data[UiKey.action],
       data[UiKey.onConfirm],
-      for (final slot in [UiSlot.navLeft, UiSlot.navRight])
+      for (final slot in [UiSlot.navLeft, UiSlot.navRight, UiSlot.subtitle])
         if (data[slot] case {UiKey.action: final Object id}) id,
       for (final slot in [UiSlot.toolbar, UiSlot.toolbarGlobal])
         ...(data[slot] as List?) ?? const [],
