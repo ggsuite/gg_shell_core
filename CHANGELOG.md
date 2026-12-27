@@ -4,12 +4,17 @@
 
 ### Added
 
-- Add pages from below and flows over any page
+- Add pages from below: `Ui.sheet` covers only the place it hangs on
+- Add flows over any page: `Shell.openFlow` with a start and a result
+- Add a page with all steps of a workflow: `StepsPage`, `Shell.openStep` and
+  `Shell.lockOf`
+- Add `Shell.back`, which goes back one level like the back button of a phone
+- Add `ShellText.stepLocked`, `stepOf`, `stepsDone`, `allSteps` and
+  `allStepsHelp`
 
-Ui.sheet covers only the place it hangs on
-Shell.openFlow opens a child workflow with a start and takes its result
-StepsPage lists all steps, Shell.openStep goes to any of them
-Shell.back goes back one level as the back button of a phone does
+### Changed
+
+- Close an overlay or a sheet when the flow it starts with is left
 
 ## 1.3.0 - 2026-12-25
 

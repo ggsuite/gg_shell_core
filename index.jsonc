@@ -15,6 +15,7 @@
   "domain": [
     "schema of the UI tree: Ui, UiKey, texts in any language, control kinds, UiCheck",
     "rentable slots, actions, workflows and child workflows, undo per place that can be cleared, search in all languages",
+    "Ui.sheet: pages from below over a place; Shell.openFlow: child workflow over any page with start and result; StepsPage, Shell.openStep, Shell.back",
     "supply chain scope of a shell, ShellRemote, screen as one document",
   ],
 
