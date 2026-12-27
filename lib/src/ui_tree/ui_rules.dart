@@ -103,7 +103,7 @@ enum UiFact {
   /// There is a page above the user can go back to
   hasAbove,
 
-  /// The place is the first one of a region that can be closed
+  /// The place is the first one of an overlay or a sheet
   isOverlayStart,
 
   /// A workflow shows its first step

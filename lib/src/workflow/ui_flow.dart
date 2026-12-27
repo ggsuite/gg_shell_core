@@ -26,7 +26,8 @@ enum StepStatus {
 }
 
 // #############################################################################
-/// Reads a workflow: the steps, and where the user is
+/// Reads a workflow: the steps, and where the user is. For a child workflow or
+/// a dialog also what it was opened with, and what it hands back.
 extension type const UiFlow(Tree<Json> workflow) {
   // ...........................................................................
   /// The steps that are not skipped, in order
@@ -71,6 +72,16 @@ extension type const UiFlow(Tree<Json> workflow) {
       UiNode(workflow).setLive(UiLive.visited, <String>[...visited, key]);
     }
   }
+
+  // ...........................................................................
+  /// What the workflow was opened with, see `Shell.openFlow`. Its `onStart`
+  /// reads it. Null if somebody else has opened it, e.g. a link.
+  Object? get start => UiNode(workflow).live[UiLive.start];
+
+  /// What the workflow hands back when it is confirmed. Its `onConfirm` sets
+  /// it, or whoever calls `Shell.confirmFlow`.
+  Object? get result => UiNode(workflow).live[UiLive.result];
+  set result(Object? value) => UiNode(workflow).setLive(UiLive.result, value);
 
   // ...........................................................................
   /// Returns the status of a step.

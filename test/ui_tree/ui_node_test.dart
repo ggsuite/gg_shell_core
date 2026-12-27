@@ -8,6 +8,7 @@ import 'package:gg_shell_core/gg_shell_core.dart';
 import 'package:test/test.dart';
 
 import '../garden.dart';
+import '../greenhouse.dart';
 
 void main() {
   group('UiNode', () {
@@ -48,6 +49,41 @@ void main() {
         'beds',
         'garden',
       ]);
+    });
+
+    test('covers(place) says over what a region lies', () {
+      final tree = greenhouseTree();
+      final sheet = UiNode(tree.childByPath('/beds/area/tools'));
+      expect(sheet.isSheet, isTrue);
+      expect(sheet.isClosable, isTrue);
+      expect(sheet.isOverlay, isFalse);
+      for (final (path, isCovered) in [
+        ('/beds/area/overview', true),
+        ('/beds/area', true),
+        ('/beds', false),
+        ('/beds/plants/rose', false),
+        ('/beds/area/tools/box', false),
+      ]) {
+        final place = tree.childByPath(path);
+        expect(sheet.covers(place), isCovered, reason: path);
+      }
+
+      // A region that is always there covers nothing, an overlay all the rest
+      expect(UiNode(tree.childByPath('/beds/area')).covers(tree), isFalse);
+      final garden = gardenTree();
+      final settings = UiNode(garden.childByPath('/settings'));
+      expect(settings.covers(garden), isTrue);
+      expect(settings.covers(garden.childByPath('/settings/menu')), isFalse);
+    });
+
+    test('isPlace and region say where the user can be', () {
+      final tree = gardenTree();
+      UiNode at(String path) => UiNode(tree.childByPath(path));
+      expect(at('/plan/setup').isPlace, isTrue);
+      expect(at('/beds/water').isPlace, isFalse);
+      expect(at('/beds/bed').isPlace, isFalse);
+      expect(at('/beds/bed/herbs').region?.key, 'bed');
+      expect(at('/beds').region, isNull);
     });
 
     test('isHidden follows the value a step depends on', () {

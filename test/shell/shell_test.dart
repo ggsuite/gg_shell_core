@@ -12,6 +12,7 @@ import 'package:gg_tree/gg_tree.dart';
 import 'package:test/test.dart';
 
 import '../garden.dart';
+import '../greenhouse.dart';
 
 void main() {
   late Shell shell;
@@ -524,6 +525,354 @@ void main() {
       expect(some.refusalOf(), isNull);
       expect(some.refusalOf(action: 'undo'), isNull);
       expect(some.refusalOf(action: 'redo'), refused);
+    });
+  });
+
+  group('over any page', () {
+    late Shell shell;
+    setUp(() => shell = greenhouseShell());
+
+    Tree<Json> at(String path) => shell.tree.childByPath(path);
+    String uri() => '${shell.navigation.uri}'.replaceAll('%2F', '/');
+    String? actionOf(String slot) =>
+        (ShellReader(shell).slots[slot] as Json?)?['action'] as String?;
+    String hoseOf(String place) => at(place).get<String>('#values/hose');
+    void setHose(String place, Object? hose) =>
+        at(place).set('./#values/hose', hose! as String);
+
+    const hose = '/hoses/list/hose';
+
+    group('Shell.openFlow(flow)', () {
+      test('opens it over a workflow, which stays as it is', () {
+        shell
+          ..navigate('/plan/setup/source')
+          ..navigate('/plan/setup/hose');
+        final dots = ShellReader(shell).workflow;
+
+        shell.openFlow(
+          at(hose),
+          start: 'red',
+          onResult: (result) => setHose('/plan', result),
+        );
+        expect(uri(), '/plan/setup/hose?hoses=list/hose');
+        expect(actionOf('navLeft'), 'flow.cancel');
+        expect(actionOf('navRight'), 'flow.confirm');
+        expect(UiFlow(at(hose)).start, 'red');
+        expect(at(hose).get<String>('#values/name'), 'red');
+
+        shell
+          ..setValue(at('$hose/name'), 'blue')
+          ..run('flow.confirm');
+        expect(uri(), '/plan/setup/hose');
+        expect(hoseOf('/plan'), 'blue');
+        expect(ShellReader(shell).workflow, dots);
+        expect(UiFlow(at(hose)).start, isNull);
+        expect(UiFlow(at(hose)).result, isNull);
+
+        // All of it is one step, and it belongs to the workflow below
+        shell.undo();
+        expect(hoseOf('/plan'), 'none');
+        expect(at(hose).get<String>('#values/name'), '');
+        shell
+          ..redo()
+          ..run(StepsPage.action)
+          ..run('nav.close')
+          ..cancelFlow(at('/plan/setup'));
+        expect(hoseOf('/plan'), 'none');
+      });
+
+      test('hands nothing back when it is cancelled', () {
+        var results = 0;
+        shell
+          ..navigate('/beds/area/soil/depth')
+          ..openFlow(at(hose), onResult: (_) => results++)
+          ..setValue(at('$hose/name'), 'blue')
+          ..run('flow.cancel');
+        expect(uri(), '/beds?plants=rose&area=soil/depth');
+        expect(at(hose).get<String>('#values/name'), '');
+        expect(shell.canUndo, isFalse);
+
+        shell
+          ..openFlow(at(hose), onResult: (_) => results++)
+          ..escape();
+        expect(uri(), '/beds?plants=rose&area=soil/depth');
+
+        shell
+          ..openFlow(at(hose), onResult: (_) => results++)
+          ..navigate('/plan');
+        expect(uri(), '/plan');
+
+        // Who opened it is forgotten
+        shell
+          ..navigate(hose)
+          ..run('flow.confirm');
+        expect(results, 0);
+        expect(uri(), '/plan?hoses=list');
+      });
+
+      test('gives a change to the place its data belong to', () {
+        shell
+          ..navigate('/beds')
+          ..openFlow(at(hose), onResult: (it) => setHose('/beds', it))
+          ..confirmFlow(at(hose), result: 'green');
+        // What the flow itself says counts
+        expect(hoseOf('/beds'), 'new');
+        expect(shell.canUndo, isTrue);
+        shell.undo();
+        expect(hoseOf('/beds'), 'none');
+      });
+
+      test('goes back to the page of the sheet it was opened from', () {
+        shell
+          ..navigate('/plan')
+          ..navigate('/hoses/list')
+          ..openFlow(at(hose))
+          ..run('flow.confirm');
+        expect(uri(), '/plan?hoses=list');
+        expect(actionOf('navLeft'), 'nav.close');
+      });
+
+      test('opens a workflow a sheet has next to its pages', () {
+        Object? result;
+        final wizard = at('/hoses/wizard');
+        shell
+          ..navigate('/plan')
+          ..openFlow(wizard, onResult: (it) => result = it);
+        expect(uri(), '/plan?hoses=wizard/length');
+        expect(actionOf('navLeft'), 'flow.cancel');
+        shell
+          ..run('workflow.next')
+          ..confirmFlow(wizard, result: 'long');
+        expect(result, 'long');
+        expect(uri(), '/plan');
+      });
+
+      test('brings back a sheet it had to close', () {
+        shell
+          ..navigate('/beds/area/soil')
+          ..navigate('/beds/area/tools/rake')
+          ..openFlow(at('/plan/setup'));
+        expect(uri(), '/plan/setup/source');
+        shell.run('flow.cancel');
+        expect(uri(), '/beds?plants=rose&area=soil&tools=rake');
+      });
+
+      test('comes from a workflow that covers nothing, too', () {
+        final tree = Ui.app(
+          'app',
+          label: 'App',
+          view: 'start',
+          children: [
+            Ui.page('home', label: 'Home'),
+            Ui.workflow(
+              'tour',
+              label: 'Tour',
+              steps: [
+                for (final key in ['a', 'b'])
+                  Ui.step(key, label: key, help: key),
+              ],
+            ),
+          ],
+        );
+        final shell = Shell(
+          tree: tree,
+          navigation: TreeNavigation(tree),
+          actions: coreActionsOf(const ShellTexts()),
+        )..navigate('/home');
+        shell
+          ..openFlow(tree.childByPath('/tour'), start: 1)
+          ..run('workflow.leave');
+        expect('${shell.navigation.uri}', '/home');
+        expect(UiFlow(tree.childByPath('/tour')).start, isNull);
+      });
+
+      test('refuses a flow that is open already', () {
+        shell.openFlow(at(hose));
+        final result = shell.openFlow(at(hose));
+        expect(shell.textOf(result.reason), 'This is not offered here.');
+      });
+
+      test('does not open a page that was removed meanwhile', () {
+        final soil = at('/beds/area/soil');
+        shell
+          ..navigate('/beds/area/soil')
+          ..openFlow(at(hose));
+        soil.parent = null;
+        (shell.navigation as TreeNavigation).refresh();
+        shell.run('flow.cancel');
+        expect(uri(), '/beds?plants=rose&area=overview');
+      });
+    });
+
+    group('Shell.leaveFlow(flow)', () {
+      test('closes a sheet that starts with the flow', () {
+        final tree = Ui.app(
+          'app',
+          label: 'App',
+          view: 'start',
+          children: [
+            Ui.sheet(
+              'more',
+              label: 'More',
+              children: [
+                Ui.dialog('ask', label: 'Ask'),
+                Ui.page('other', label: 'Other'),
+                Ui.dialog('second', label: 'Second'),
+              ],
+            ),
+          ],
+        );
+        final shell = Shell(
+          tree: tree,
+          navigation: TreeNavigation(tree),
+          actions: coreActionsOf(const ShellTexts()),
+        );
+        for (final action in ['flow.cancel', 'flow.confirm']) {
+          shell
+            ..navigate('/more')
+            ..run(action);
+          expect('${shell.navigation.uri}', '/', reason: action);
+        }
+
+        // Another one leads to the start of the sheet
+        shell
+          ..navigate('/more/second')
+          ..run('flow.cancel');
+        expect('${shell.navigation.uri}', '/?more=ask');
+      });
+    });
+
+    group('Shell.back()', () {
+      test('goes back one level after the other', () {
+        shell
+          ..navigate('/beds/area/soil')
+          ..navigate('/beds/area/tools/rake')
+          ..openFlow(at(hose));
+
+        final seen = <String>[];
+        while (shell.back()) {
+          seen.add(uri());
+        }
+        expect(seen, [
+          '/beds?plants=rose&area=soil&tools=rake',
+          '/beds?plants=rose&area=soil&tools=box',
+          '/beds?plants=rose&area=soil',
+          '/beds?plants=rose&area=overview',
+          '/',
+        ]);
+        // The button at the start does something else
+        expect(actionOf('navLeft'), 'openDoor');
+        expect(shell.canGoBack, isFalse);
+      });
+
+      test('goes back step by step in a workflow', () {
+        shell.navigate('/plan/setup/hose');
+        expect(shell.back(), isTrue);
+        expect(uri(), '/plan/setup/source');
+        expect(shell.back(), isTrue);
+        expect(uri(), '/plan');
+      });
+
+      test('goes back in a workflow with no page above it', () {
+        final tree = Ui.workflow(
+          'tour',
+          label: 'Tour',
+          steps: [
+            for (final key in ['a', 'b']) Ui.step(key, label: key, help: key),
+          ],
+        );
+        final shell = Shell(
+          tree: tree,
+          navigation: TreeNavigation(tree),
+          actions: coreActionsOf(const ShellTexts()),
+        )..navigate('/b');
+        expect(shell.back(), isTrue);
+        expect('${shell.navigation.uri}', '/a');
+        expect(shell.back(), isFalse);
+      });
+
+      test('answers a question and ends a search first', () {
+        final tree = Ui.app(
+          'app',
+          label: 'App',
+          view: 'start',
+          rents: rent(toolbar: ['burn', 'search'], search: 'all'),
+        );
+        final shell = Shell(
+          tree: tree,
+          navigation: TreeNavigation(tree),
+          actions: {
+            ...coreActionsOf(const ShellTexts()),
+            'burn': ShellAction(
+              icon: 'x',
+              label: 'Burn',
+              confirmation: 'Burn it?',
+              run: (_) {},
+            ),
+          },
+        )..run('search');
+        expect(shell.canGoBack, isTrue);
+        expect(shell.back(), isTrue);
+        expect(shell.isSearching, isFalse);
+
+        shell.run('burn');
+        expect(shell.back(), isTrue);
+        expect(shell.prompt, isNull);
+        expect(shell.back(), isFalse);
+      });
+
+      test('does not lock the user in where there is no button', () {
+        at('/beds').data[UiSlot.navLeft] = false;
+        at('/beds/area/tools/box').data[UiSlot.navLeft] = false;
+        shell
+          ..navigate('/beds/area/tools')
+          ..back();
+        expect(uri(), '/beds?plants=rose&area=overview');
+        shell.back();
+        expect(uri(), '/');
+      });
+    });
+
+    group('Shell.openStep(step)', () {
+      test('goes to a step nobody has been at, and keeps what was entered', () {
+        shell
+          ..navigate('/plan/setup/days')
+          ..setValue(at('/plan/setup/days/days'), 7)
+          ..run(StepsPage.action);
+        expect(shell.openStep(at('/plan/setup/source')).isOk, isTrue);
+        expect(uri(), '/plan/setup/source');
+        expect(at('/plan').get<int>('#values/days'), 7);
+
+        // It still is one step of the workflow, which can be cancelled
+        shell.run('flow.cancel');
+        expect(at('/plan').get<int>('#values/days'), 1);
+      });
+
+      test('refuses what lies behind a missing answer, and says why', () {
+        shell = greenhouseShell(
+          reports: {
+            'hose': const StepReport(status: 'problem', blockedBy: 'No hose'),
+            'days': const StepReport(status: 'problem', blockedBy: 'No days'),
+          },
+        )..navigate('/plan/setup/source');
+
+        List<Object?> locks() => [
+          for (final step
+              in ((ShellReader(shell).workflow!['steps']) as List).cast<Json>())
+            step['lockedBy'],
+        ];
+        expect(locks(), [null, null, 'No hose', 'No hose']);
+        final result = shell.openStep(at('/plan/setup/days'));
+        expect(shell.textOf(result.reason), 'No hose');
+        expect(uri(), '/plan/setup/source');
+
+        // Where something is missing can be opened
+        expect(shell.openStep(at('/plan/setup/hose')).isOk, isTrue);
+
+        // Who got there by a link is not locked in
+        shell.navigate('/plan/setup/done');
+        expect(locks(), [null, null, 'No hose', null]);
+      });
     });
   });
 }

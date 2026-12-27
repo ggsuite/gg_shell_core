@@ -133,6 +133,7 @@ class ShellSupply {
     _derive(navigation, 'uri');
     _derive(navigation, 'positions');
     _derive(navigation, 'activePlaces');
+    _derive(navigation, 'canGoBack');
 
     final slots = _child('slots');
     for (final slot in UiSlot.all) {
@@ -158,6 +159,7 @@ class ShellSupply {
       'uri': '${shell.navigation.uri}',
       'positions': shell.navigation.positions,
       'activePlaces': [for (final e in shell.navigation.places) e.node.path],
+      'canGoBack': shell.canGoBack,
     };
   }
 

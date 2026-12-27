@@ -9,6 +9,8 @@ import 'package:gg_shell_core/gg_shell_core.dart';
 import 'package:gg_tree/gg_tree.dart';
 import 'package:test/test.dart';
 
+import '../greenhouse.dart';
+
 void main() {
   /// A page with a dialog, over which there may be an overlay
   Tree<Json> build({bool dialogShows = false, bool overlayShows = false}) =>
@@ -67,5 +69,22 @@ void main() {
     expect('${places.firstOf(UiKind.dialog)}', dialog);
     expect(places.firstOf(UiKind.workflow), isNull);
     expect(places.modal.map((e) => '$e'), [dialog]);
+  });
+
+  test('visible leaves out what a sheet covers, and nothing else', () {
+    final shell = greenhouseShell();
+    final box = shell.tree.childByPath('/beds/area/tools/box');
+    List<String> visible() => [
+      for (final e in shell.navigation.places.visible) e.path,
+    ];
+    shell.navigate(box.path);
+    expect(visible(), ['/beds/plants/rose', box.path, '/beds']);
+
+    box.data[UiKey.showsBehind] = true;
+    expect(visible(), contains('/beds/area/overview'));
+
+    // A dialog in a sheet hides what the sheet hides
+    shell.navigate('/hoses/list/hose');
+    expect(visible(), ['/hoses/list/hose']);
   });
 }

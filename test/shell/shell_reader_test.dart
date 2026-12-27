@@ -10,6 +10,7 @@ import 'package:gg_tree/gg_tree.dart';
 import 'package:test/test.dart';
 
 import '../garden.dart';
+import '../greenhouse.dart';
 
 void main() {
   late Shell shell;
@@ -103,6 +104,41 @@ void main() {
     final steps = (workflow['steps'] as List).cast<Json>();
     expect(steps.map((e) => e['status']), ['done', 'current', 'pending']);
     expect((slots()['subtitle'] as Json)['steps'], steps);
+  });
+
+  test('subtitle and steps say what can be opened', () {
+    final shell = greenhouseShell(
+      reports: {
+        'hose': const StepReport(status: 'problem', blockedBy: 'No hose'),
+      },
+    )..navigate('/plan/setup?setupSteps=all');
+    final subtitle = ShellReader(shell).slots['subtitle'] as Json;
+    expect((subtitle['action'] as Json)['action'], StepsPage.action);
+    expect(
+      [
+        for (final step in (subtitle['steps'] as List).cast<Json>())
+          step['lockedBy'],
+      ],
+      [null, null, 'No hose', 'No hose'],
+    );
+
+    // Outside code can open the same ones
+    final places = ShellReader(shell).screen['places'] as List;
+    expect(
+      ((places.first as Json)['leadsTo'] as List).cast<Json>().map(
+        (e) => e['label'],
+      ),
+      ['Source', 'Hose'],
+    );
+
+    // A place may name an action of its own
+    shell.tree.childByPath('/plan/setup').data[UiSlot.subtitle] = {
+      UiKey.progress: true,
+      UiKey.text: 'Mine',
+      UiKey.action: 'openDoor',
+    };
+    final own = ShellReader(shell).slots['subtitle'] as Json;
+    expect((own['action'] as Json)['label'], 'Door');
   });
 
   group('screen', () {

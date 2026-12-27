@@ -74,31 +74,35 @@ extension PlaceList on List<Place> {
   /// not covered by a modal place or an overlay, and what shows through.
   Iterable<Tree<Json>> get visible sync* {
     final seen = <Tree<Json>>{};
+    final covering = <UiNode>[];
     for (final Place(:active) in this) {
-      if (!seen.add(active)) {
+      if (!seen.add(active) || covering.any((e) => e.covers(active))) {
         continue;
       }
 
+      final region = switch (UiNode(active).region) {
+        null => null,
+        final tree => UiNode(tree),
+      };
       Tree<Json>? page = active;
       var lowest = active;
-      while (page != null) {
+      var isCovered = false;
+      while (page != null && !isCovered) {
         yield page;
         lowest = page;
         final layer = _withinRegion(page).where(_isModal).firstOrNull;
-        if (layer != null && !UiNode(page).showsBehind) {
-          return;
-        }
+        isCovered = layer != null && !UiNode(page).showsBehind;
         page = layer == null
             ? null
             : _withinRegion(layer).skip(1).where(_isPage).firstOrNull;
       }
 
-      final region = UiNode(active).upwards
-          .where((e) => UiNode(e).kind == UiKind.region)
-          .firstOrNull;
-      final covers = region != null && UiNode(region).isOverlay;
-      if (covers && !UiNode(lowest).showsBehind) {
+      // What is beside a sheet can be used, whatever the sheet shows
+      if (isCovered && !(region?.isSheet ?? false)) {
         return;
+      }
+      if (region != null && !UiNode(lowest).showsBehind) {
+        covering.add(region);
       }
     }
   }

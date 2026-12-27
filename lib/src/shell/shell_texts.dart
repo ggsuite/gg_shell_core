@@ -134,6 +134,24 @@ enum ShellText {
     'fr': 'pas encore visitée',
   }),
 
+  /// A screen reader says that a step cannot be opened yet
+  stepLocked({'en': 'locked', 'de': 'gesperrt', 'fr': 'verrouillée'}),
+
+  /// Says where the user is in a workflow. `{step}` and `{count}` are numbers.
+  stepOf({
+    'en': 'Step {step} of {count}',
+    'de': 'Schritt {step} von {count}',
+    'fr': 'Étape {step} sur {count}',
+  }),
+
+  /// Says how much of a workflow is finished. `{done}` and `{count}` are
+  /// numbers.
+  stepsDone({
+    'en': '{done} of {count} done',
+    'de': '{done} von {count} erledigt',
+    'fr': '{done} sur {count} terminées',
+  }),
+
   // ######################
   // Names of the actions, and why they are not possible
   // ######################
@@ -153,6 +171,21 @@ enum ShellText {
 
   /// Goes to the next step
   stepOn({'en': 'One step on', 'de': 'Ein Schritt weiter', 'fr': 'Avancer'}),
+
+  /// Opens the page with all steps of a workflow
+  allSteps({
+    'en': 'All steps',
+    'de': 'Alle Schritte',
+    'fr': 'Toutes les étapes',
+  }),
+
+  /// Explains [allSteps]
+  allStepsHelp({
+    'en': 'Tap a step to go there. Everything you have entered stays.',
+    'de':
+        'Tippe auf einen Schritt, um dorthin zu gehen. Alles bleibt erhalten.',
+    'fr': 'Touchez une étape pour y aller. Tout ce qui est saisi reste.',
+  }),
 
   /// Leaves a workflow at its first step
   leaveWorkflow({

@@ -31,6 +31,29 @@ void main() {
       );
     });
 
+    test('a sheet is a region that says how it lies over its place', () {
+      final page = Ui.page('p', label: 'P');
+      final sheet = Ui.sheet(
+        'a',
+        label: 'A',
+        keepsHistory: false,
+        rents: rent(title: 'T'),
+        children: [page],
+      );
+      expect(sheet.data, {
+        'kind': 'region',
+        'label': 'A',
+        'presentation': 'sheet',
+        'keepsHistory': false,
+        'title': 'T',
+      });
+      expect(sheet.children, [page]);
+      expect(
+        Ui.sheet('a', label: 'A', children: const []).data,
+        isNot(contains('keepsHistory')),
+      );
+    });
+
     test('pages, workflows and steps take a view, tiles and texts', () {
       final look = tile(icon: 'leaf');
       expect(

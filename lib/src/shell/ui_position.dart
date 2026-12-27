@@ -52,6 +52,26 @@ abstract class UiPosition implements ShellNavigation {
   Iterable<Tree<Json>> get openRegions => _openWithin(tree);
 
   // ...........................................................................
+  /// The overlays and sheets that have to be closed when the user has gone to
+  /// [place]: who opens a place wants to see it. A link gives null, for it
+  /// names itself what is open.
+  /// - [before] The regions that were open before. Those hanging on a place
+  ///   that was left are closed as well, else they would be there again when
+  ///   the user comes back.
+  List<Tree<Json>> coveringRegions(
+    Tree<Json>? place, {
+    Iterable<Tree<Json>> before = const [],
+  }) {
+    final open = openRegions.toList();
+    return [
+      for (final region in open)
+        if (place != null && UiNode(region).covers(place)) region,
+      for (final region in before)
+        if (UiNode(region).isSheet && !open.contains(region)) region,
+    ];
+  }
+
+  // ...........................................................................
   @override
   Tree<Json>? above(Tree<Json> node) {
     for (final parent in node.ancestors()) {
@@ -98,17 +118,23 @@ abstract class UiPosition implements ShellNavigation {
 
   // ...........................................................................
   /// The places of a region, from the active one up to its root. The regions
-  /// hanging on a place are more specific than the place itself. Overlays
-  /// cover everything, so they are handed back separately.
+  /// hanging on a place are more specific than the place itself. A sheet
+  /// covers all that belongs to its place, so it comes before all of it.
+  /// Overlays cover everything, so they are handed back separately.
   List<Place> _placesOf(Tree<Json> region, List<Tree<Json>> overlays) {
     final active = activeNodeOf(region);
-    final result = <Place>[];
+    final path = _pathOf(region);
+    final result = <Place>[
+      for (final node in path)
+        for (final sheet in _openRegionsAt(node))
+          if (UiNode(sheet).isSheet) ..._placesOf(sheet, overlays),
+    ];
 
-    for (final node in _pathOf(region).reversed) {
+    for (final node in path.reversed) {
       final open = _openRegionsAt(node).toList();
       overlays.addAll(open.where((e) => UiNode(e).isOverlay));
 
-      final beside = open.where((e) => !UiNode(e).isOverlay).toList();
+      final beside = open.where((e) => !UiNode(e).isClosable).toList();
       for (final region in _byPriority(beside)) {
         result.addAll(_placesOf(region, overlays));
       }
@@ -144,7 +170,7 @@ abstract class UiPosition implements ShellNavigation {
     final hasAbove = above(node) != null;
     return {
       if (hasAbove) UiFact.hasAbove,
-      if (!hasAbove && parent != null && UiNode(parent).isOverlay)
+      if (!hasAbove && parent != null && UiNode(parent).isClosable)
         UiFact.isOverlayStart,
     };
   }

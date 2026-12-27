@@ -7,6 +7,8 @@
 import 'package:gg_shell_core/gg_shell_core.dart';
 import 'package:test/test.dart';
 
+import '../greenhouse.dart';
+
 void main() {
   final tree = Ui.page(
     'root',
@@ -76,6 +78,15 @@ void main() {
       expect(hit.node.key, 'lamp');
       expect(hit.shownAt?.key, 'list');
       expect(hit.target.path, '/list');
+    });
+
+    test('finds the steps of a workflow, but not the page listing them', () {
+      final garden = greenhouseTree();
+      expect(searchTree(garden, 'steps', ['en']), isEmpty);
+      expect(
+        searchTree(garden, 'days', ['en']).first.node.path,
+        '/plan/setup/days',
+      );
     });
 
     test('leaves out a step that is skipped right now', () {

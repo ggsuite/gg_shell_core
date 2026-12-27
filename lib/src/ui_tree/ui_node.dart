@@ -74,7 +74,7 @@ abstract final class UiKey {
   // Places
   // ######################
 
-  /// How a place lies over others: [modal] or [overlay]
+  /// How a place lies over others: [modal], [overlay] or [sheet]
   static const presentation = 'presentation';
 
   /// The [presentation] of a child workflow
@@ -82,6 +82,10 @@ abstract final class UiKey {
 
   /// The [presentation] of a region that covers everything else
   static const overlay = 'overlay';
+
+  /// The [presentation] of a region that comes from below and covers only the
+  /// place it hangs on
+  static const sheet = 'sheet';
 
   /// Where a place slides in from, e.g. [slideDown]
   static const transition = 'transition';
@@ -224,6 +228,12 @@ abstract final class UiLive {
 
   /// Is the search field shown?
   static const isSearching = 'isSearching';
+
+  /// What a child workflow was opened with
+  static const start = 'start';
+
+  /// What a child workflow hands back
+  static const result = 'result';
 }
 
 // #############################################################################
@@ -319,6 +329,22 @@ extension type const UiNode(Tree<Json> tree) {
   bool get isOverlay =>
       kind == UiKind.region && tree.data[UiKey.presentation] == UiKey.overlay;
 
+  /// Is it a region that comes from below and covers only the place it hangs
+  /// on?
+  bool get isSheet =>
+      kind == UiKind.region && tree.data[UiKey.presentation] == UiKey.sheet;
+
+  /// Is it a region that is opened and closed, and not always there?
+  bool get isClosable => isOverlay || isSheet;
+
+  /// Does the region lie over [place]? An overlay covers everything outside
+  /// of it. A sheet covers the place it hangs on with all that belongs to it.
+  bool covers(Tree<Json> place) {
+    final path = UiNode(place).upwards.toList();
+    final isWithin = path.contains(tree);
+    return !isWithin && (isOverlay || (isSheet && path.contains(tree.parent)));
+  }
+
   /// Does what is behind the place show through, and can it be touched? The
   /// places below do not take it over.
   bool get showsBehind => tree.data[UiKey.showsBehind] == true;
@@ -329,6 +355,11 @@ extension type const UiNode(Tree<Json> tree) {
     UiKind.page || UiKind.step || UiKind.dialog || UiKind.item => true,
     _ => false,
   };
+
+  /// Can the user be at the node, or on the way to a place below it?
+  bool get isPlace =>
+      !const {UiKind.element, UiKind.data, UiKind.region}.contains(kind) &&
+      !isHidden;
 
   /// Where a modal place or an overlay slides in from
   bool get comesFromTop => tree.data[UiKey.transition] == UiKey.slideDown;
@@ -358,6 +389,10 @@ extension type const UiNode(Tree<Json> tree) {
 
   /// The nodes from this one up to the root
   Iterable<Tree<Json>> get upwards => tree.ancestors(includeSelf: true);
+
+  /// The region the node lies in. Null in the main region.
+  Tree<Json>? get region =>
+      upwards.where((e) => UiNode(e).kind == UiKind.region).firstOrNull;
 
   /// The children of a certain kind
   Iterable<Tree<Json>> childrenOf(UiKind kind) =>

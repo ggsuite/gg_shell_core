@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Add pages from below and flows over any page
+
+Ui.sheet covers only the place it hangs on
+Shell.openFlow opens a child workflow with a start and takes its result
+StepsPage lists all steps, Shell.openStep goes to any of them
+Shell.back goes back one level as the back button of a phone does
+
 ## 1.3.0 - 2026-12-25
 
 ### Changed
