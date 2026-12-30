@@ -87,11 +87,15 @@ abstract final class UiKey {
   /// place it hangs on
   static const sheet = 'sheet';
 
-  /// Where a place slides in from, e.g. [slideDown]
+  /// How a place appears: [slideDown] or [inPlace]. By default it comes from
+  /// below.
   static const transition = 'transition';
 
   /// The [transition] of a place that comes from the top
   static const slideDown = 'slideDown';
+
+  /// The [transition] of a place that is there at once and does not move
+  static const inPlace = 'inPlace';
 
   /// Does what is behind the place show through, and can it be touched?
   static const showsBehind = 'showsBehind';
@@ -204,6 +208,12 @@ abstract final class UiKey {
   /// Is the search field open as soon as the place is opened?
   static const isOpen = 'isOpen';
 
+  /// Is the search field always open while the place is shown?
+  static const isPinned = 'isPinned';
+
+  /// What the search field says about the result, e.g. `3 / 28`
+  static const count = 'count';
+
   /// Does a subtitle show the steps of the workflow?
   static const progress = 'progress';
 
@@ -282,6 +292,12 @@ abstract final class UiSlot {
   /// The buttons that are there on many places
   static const toolbarGlobal = 'toolbarGlobal';
 
+  /// The menu of the place: groups of actions
+  static const menu = 'menu';
+
+  /// The groups of the menu that are there on many places. They come last.
+  static const menuGlobal = 'menuGlobal';
+
   /// The search field
   static const search = 'search';
 
@@ -297,6 +313,8 @@ abstract final class UiSlot {
     subtitle,
     toolbar,
     toolbarGlobal,
+    menu,
+    menuGlobal,
     search,
     help,
   ];
@@ -363,6 +381,9 @@ extension type const UiNode(Tree<Json> tree) {
 
   /// Where a modal place or an overlay slides in from
   bool get comesFromTop => tree.data[UiKey.transition] == UiKey.slideDown;
+
+  /// Is a modal place there at once, without sliding in?
+  bool get comesInPlace => tree.data[UiKey.transition] == UiKey.inPlace;
 
   /// Does the node own the app data its elements refer to?
   bool get ownsValues => tree.data.containsKey(UiKey.values);

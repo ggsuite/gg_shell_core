@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Let a place rent a menu and options of the search
+
+Add the slots `menu` and `menuGlobal`: groups of actions
+Add `ShellAction.children` for a second menu, and `isDestructive` without a question
+Add `searchIsPinned` and `searchCount`; escape clears a pinned field first
+Add `inPlace` for dialogs and child workflows that do not move
+Add `ShellText.menu` and `ShellText.clearSearch`
+
 ## 1.4.0 - 2026-12-27
 
 ### Added

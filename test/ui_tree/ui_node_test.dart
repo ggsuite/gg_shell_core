@@ -27,6 +27,12 @@ void main() {
       expect(UiNode(dialog).isModal, isTrue);
       expect(UiNode(dialog).comesFromTop, isTrue);
       expect(UiNode(dialog).showsBehind, isFalse);
+      expect(UiNode(dialog).comesInPlace, isFalse);
+
+      final mode = Ui.dialog('a', label: 'A', inPlace: true);
+      expect(UiNode(mode).isModal, isTrue);
+      expect(UiNode(mode).comesInPlace, isTrue);
+      expect(UiNode(mode).comesFromTop, isFalse);
     });
 
     test('reads what a place holds', () {

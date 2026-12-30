@@ -119,6 +119,22 @@ void main() {
         ).data,
         containsPair('transition', 'slideDown'),
       );
+      for (final place in [
+        Ui.workflow(
+          'a',
+          label: 'A',
+          isChild: true,
+          inPlace: true,
+          steps: const [],
+        ),
+        Ui.dialog('a', label: 'A', inPlace: true),
+      ]) {
+        expect(place.data, containsPair('transition', 'inPlace'));
+      }
+      expect(
+        () => Ui.dialog('a', label: 'A', fromTop: true, inPlace: true),
+        throwsA(isA<AssertionError>()),
+      );
       expect(
         Ui.dialog(
           'a',
@@ -284,5 +300,24 @@ void main() {
     expect(rent(search: 'all', searchIsOpen: true), {
       'search': {'tenant': 'all', 'isOpen': true},
     });
+    expect(rent(search: 'all', searchIsPinned: true, searchCount: '3 / 28'), {
+      'search': {'tenant': 'all', 'isPinned': true, 'count': '3 / 28'},
+    });
+    expect(
+      rent(
+        menu: [
+          ['dig', 'sow'],
+          ['burn'],
+        ],
+        menuGlobal: const [],
+      ),
+      {
+        'menu': [
+          ['dig', 'sow'],
+          ['burn'],
+        ],
+        'menuGlobal': <List<String>>[],
+      },
+    );
   });
 }

@@ -93,6 +93,16 @@ enum ShellText {
   /// none
   search({'en': 'Search', 'de': 'Suchen', 'fr': 'Chercher'}),
 
+  /// The button of a search field that stays open: it only clears the text
+  clearSearch({
+    'en': 'Clear the text',
+    'de': 'Suchbegriff löschen',
+    'fr': 'Effacer le texte',
+  }),
+
+  /// The button that opens the menu of a place
+  menu({'en': 'Menu', 'de': 'Menü', 'fr': 'Menu'}),
+
   /// Nothing matches what is searched for
   nothingFound({
     'en': 'Nothing found',

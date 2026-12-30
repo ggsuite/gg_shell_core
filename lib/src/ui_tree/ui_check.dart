@@ -112,7 +112,9 @@ class UiCheck {
       for (final slot in [UiSlot.navLeft, UiSlot.navRight, UiSlot.subtitle])
         if (data[slot] case {UiKey.action: final Object id}) id,
       for (final slot in [UiSlot.toolbar, UiSlot.toolbarGlobal])
-        ...(data[slot] as List?) ?? const [],
+        ..._listOf(data[slot]),
+      for (final slot in [UiSlot.menu, UiSlot.menuGlobal])
+        for (final group in _listOf(data[slot])) ...group as List,
     ];
     for (final id in ids.nonNulls) {
       if (!actions.contains(id)) {
@@ -120,6 +122,11 @@ class UiCheck {
       }
     }
   }
+
+  // ...........................................................................
+  /// What a slot holds. A place may also have emptied it with `false`.
+  static List<Object?> _listOf(Object? value) =>
+      value is List ? value : const [];
 
   // ...........................................................................
   /// The name of a region is a part of the URI. So two regions that can be

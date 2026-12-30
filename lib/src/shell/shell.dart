@@ -138,9 +138,10 @@ class Shell {
   }
 
   // ...........................................................................
-  /// Runs an action. It has to be offered: a place rents it for a slot, or
-  /// a page that is shown has a button for it. While a question waits, only
-  /// its answers are offered.
+  /// Runs an action. It has to be offered: a place rents it for a slot, a page
+  /// that is shown has a button for it, or it is one of the
+  /// [ShellAction.children] of such an action. While a question waits, only its
+  /// answers are offered.
   /// - [place] The place offering it. By default the one renting it.
   ShellResult run(String id, {Tree<Json>? place}) {
     final action = actions[id];
@@ -163,7 +164,7 @@ class Shell {
       return ShellResult.refused(reason);
     }
 
-    if (action.isDestructive) {
+    if (action.confirmation != null) {
       _prompt = context;
       UiNode(tree).setLive(UiLive.prompt, {
         'action': id,
@@ -459,13 +460,13 @@ class Shell {
   // ...........................................................................
   /// Leaves whatever lies on top: a question, the search, a child workflow
   /// from any of its steps, a sheet or an overlay. On a desktop the escape key
-  /// does it.
+  /// does it. A search that is pinned stays, only its text is cleared first.
   void escape() {
     if (prompt != null) {
       answer(yes: false);
       return;
     }
-    if (isSearching) {
+    if (isSearchPinned ? currentQuery().isNotEmpty : isSearching) {
       isSearching = false;
       return;
     }
@@ -504,11 +505,17 @@ class Shell {
 
   // ...........................................................................
   /// Is the search field shown?
-  bool get isSearching => UiNode(tree).live[UiLive.isSearching] == true;
+  bool get isSearching => _isSearchOpened || isSearchPinned;
 
   // ...........................................................................
-  /// Shows or hides the search field. Hiding it clears the text.
+  /// Shows or hides the search field. Hiding it clears the text. One that is
+  /// pinned stays and is only cleared.
   set isSearching(bool value) => _search(isOpen: value, takesFocus: value);
+
+  // ...........................................................................
+  /// Does the place renting the search keep the field open? See
+  /// [UiKey.isPinned].
+  bool get isSearchPinned => _pins(rents[UiSlot.search]?.value);
 
   // ...........................................................................
   /// Does the search field take the focus when it is shown? One the user has
@@ -550,7 +557,7 @@ class Shell {
     if (identical(tenant, _searchTenant)) {
       return;
     }
-    if (isSearching) {
+    if (_isSearchOpened || _isPinnedBy(_searchTenant)) {
       isSearching = false;
     }
     _searchTenant = tenant;
@@ -561,8 +568,29 @@ class Shell {
     }
   }
 
+  // ...........................................................................
+  bool get _isSearchOpened => UiNode(tree).live[UiLive.isSearching] == true;
+
+  // ...........................................................................
+  static bool _pins(Object? search) =>
+      search is Json && search[UiKey.isPinned] == true;
+
+  // ...........................................................................
+  /// Does a place that rented the search keep the field open? The user may have
+  /// left it already, so it is not found among the rents.
+  static bool _isPinnedBy(Tree<Json>? place) {
+    if (place == null) {
+      return false;
+    }
+    final live = UiNode(place).live[UiLive.rents] as Json?;
+    return _pins(live?[UiSlot.search] ?? place.data[UiSlot.search]);
+  }
+
   /// Is called with the text the user searches for
   void Function(String query) onQuery = (_) {};
+
+  /// Asks for the text the user searches for
+  String Function() currentQuery = () => '';
 
   // ######################
   // Help
@@ -674,20 +702,25 @@ class Shell {
 
     bool isMeant(Tree<Json> candidate) =>
         place == null || identical(candidate, place);
-    bool names(Object? value) => switch (value) {
-      {UiKey.action: final String action} => action == id,
+    bool leadsTo(Object? action, Tree<Json> at) =>
+        action == id ||
+        ((actions[action]?.children.contains(id) ?? false) &&
+            blockedBy(action! as String, at) == null);
+    bool names(Object? value, Tree<Json> at) => switch (value) {
+      {UiKey.action: final String action} => leadsTo(action, at),
       {UiKey.progress: true} => id == StepsPage.action,
-      List() => value.contains(id),
+      // The groups of a menu are lists as well
+      List() => value.any((e) => e is List ? names(e, at) : leadsTo(e, at)),
       _ => false,
     };
 
     final renting = rents.values
-        .where((e) => names(e.value))
+        .where((e) => names(e.value, e.place.node))
         .map((e) => e.place.node);
     final places = navigation.places;
     final shown = {for (final e in places) e.active, ...places.visible};
     final withButton = shown.where(
-      (e) => elementsOf(e).any((element) => element.data[UiKey.action] == id),
+      (e) => elementsOf(e).any((i) => leadsTo(i.data[UiKey.action], e)),
     );
 
     return [...renting, ...withButton].where(isMeant).firstOrNull;

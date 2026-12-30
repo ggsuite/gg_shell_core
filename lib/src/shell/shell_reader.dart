@@ -49,6 +49,8 @@ class ShellReader {
     UiSlot.subtitle: _subtitle,
     UiSlot.toolbar: _toolbar(UiSlot.toolbar),
     UiSlot.toolbarGlobal: _toolbar(UiSlot.toolbarGlobal),
+    UiSlot.menu: _menu(UiSlot.menu),
+    UiSlot.menuGlobal: _menu(UiSlot.menuGlobal),
     UiSlot.search: _search,
     UiSlot.help: _help,
   };
@@ -178,15 +180,38 @@ class ShellReader {
   }
 
   // ...........................................................................
-  List<Json> _toolbar(String slot) => [
-    for (final id in ((_valueOf(slot) as List?) ?? const []).cast<String>())
-      // Without a place renting the search there is nothing to be opened
-      if (id != 'search' || _search != null)
+  List<Json> _toolbar(String slot) =>
+      _describeAll((_valueOf(slot) as List?) ?? const [], slot);
+
+  // ...........................................................................
+  /// The groups of a menu. One without an action is left out.
+  List<List<Json>> _menu(String slot) => [
+    for (final group in (_valueOf(slot) as List?) ?? const [])
+      _describeAll(group as List, slot),
+  ].where((e) => e.isNotEmpty).toList();
+
+  // ...........................................................................
+  List<Json> _describeAll(List<Object?> ids, String slot) => [
+    for (final id in ids.cast<String>())
+      if (id != 'search' || _canOpenSearch)
         _describeAction(id, _rents[slot]!.place.node),
   ];
 
   // ...........................................................................
-  Json _describeAction(String id, Tree<Json> place) {
+  /// Without a place renting the search there is nothing to be opened, and a
+  /// field that is pinned is always open
+  bool get _canOpenSearch {
+    final search = _valueOf(UiSlot.search) as Json?;
+    return search != null && search[UiKey.isPinned] != true;
+  }
+
+  // ...........................................................................
+  /// - [withChildren] False for the actions of a second menu, which have none
+  Json _describeAction(
+    String id,
+    Tree<Json> place, {
+    bool withChildren = true,
+  }) {
     final action = shell.actions[id];
     final context = ActionContext(shell: shell, place: place);
     final reason = action?.blockedBy?.call(context);
@@ -201,6 +226,11 @@ class ShellReader {
       if (reason != null) 'reason': _text(reason),
       if (action?.isActive?.call(context) ?? false) 'isActive': true,
       if (action?.isDestructive ?? false) 'isDestructive': true,
+      if (withChildren && (action?.children.isNotEmpty ?? false))
+        'children': [
+          for (final child in action!.children)
+            _describeAction(child, place, withChildren: false),
+        ],
     };
   }
 
@@ -238,6 +268,8 @@ class ShellReader {
             'hint': _text(value[UiKey.hint] ?? shell.texts[ShellText.search]),
             'isOpen': shell.isSearching,
             'takesFocus': shell.searchTakesFocus,
+            if (value[UiKey.isPinned] == true) 'isPinned': true,
+            if (value[UiKey.count] != null) 'count': _text(value[UiKey.count]),
           };
   }
 

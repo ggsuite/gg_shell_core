@@ -51,6 +51,58 @@ void main() {
       expect(shell.blockedBy('unknown', shell.tree), isNull);
     });
 
+    group('runs what a menu offers', () {
+      setUp(() {
+        shell.actions.addAll({
+          'sort': ShellAction(
+            icon: 'sort',
+            label: 'Sort',
+            children: ['byName'],
+            blockedBy: (c) => water() == 0 ? 'Too dry' : null,
+          ),
+          'byName': ShellAction(
+            icon: 'text',
+            label: 'By name',
+            isDestructive: true,
+            run: (c) => c.shell.edit(
+              () => at('/beds').set('./#values/sorted', true, extend: true),
+            ),
+          ),
+        });
+        at('/beds').data.addAll(
+          rent(
+            menu: [
+              ['undo'],
+              ['sort'],
+            ],
+            menuGlobal: [
+              ['openTips'],
+            ],
+          ),
+        );
+      });
+
+      test('in any of its groups, but nowhere else', () {
+        expect(reason(shell.run('sort')), 'This is not offered here.');
+        shell.navigate('/beds');
+        expect(shell.run('sort').isOk, isTrue);
+        expect(shell.run('openTips', place: at('/beds')).isOk, isTrue);
+      });
+
+      test('in a second menu, unless that one is blocked', () {
+        expect(reason(shell.run('byName')), 'This is not offered here.');
+        shell.navigate('/beds');
+
+        // It is destructive, but has no question
+        expect(shell.run('byName').isOk, isTrue);
+        expect(shell.prompt, isNull);
+        expect(at('/beds').get<bool>('#values/sorted'), isTrue);
+
+        at('/beds').set('./#values/water', 0);
+        expect(reason(shell.run('byName')), 'This is not offered here.');
+      });
+    });
+
     test('asks before something is destroyed', () {
       shell.navigate('/beds/area/soil');
       expect(reason(shell.run('clearBed')), startsWith('Waits for'));
@@ -366,6 +418,61 @@ void main() {
     expect(shell.navigation.positions['main'], '/plan/setup/taps');
   });
 
+  group('a dialog that is there in place and shows what is behind', () {
+    late Tree<Json> beds;
+    late Tree<Json> water;
+    late Tree<Json> mode;
+    late Shell shell;
+
+    setUp(() {
+      beds = Ui.page(
+        'beds',
+        label: 'Beds',
+        undo: true,
+        values: {'water': 1},
+        rents: rent(toolbar: ['undo']),
+        children: [
+          Ui.number('water', label: 'W', value: '#water', min: 0, max: 9),
+          Ui.dialog('tidy', label: 'Tidy', inPlace: true, showsBehind: true),
+        ],
+      );
+      shell = gardenShell(
+        tree: Ui.app('app', label: 'App', children: [beds]),
+      )..navigate('/beds');
+      water = beds.childByPath('./water');
+      mode = beds.childByPath('./tidy');
+      shell.openFlow(mode);
+    });
+
+    test('is a mode of the place below, which is still used', () {
+      final reader = ShellReader(shell);
+      expect(reader.slots['title'], 'Beds');
+      expect((reader.slots['navLeft'] as Json)['action'], 'flow.cancel');
+      expect((reader.slots['navRight'] as Json)['action'], 'flow.confirm');
+      expect((reader.slots['toolbar'] as List).length, 1);
+      expect(shell.navigation.places.visible, contains(beds));
+    });
+
+    test('takes back or keeps as one step what is changed below', () {
+      shell
+        ..setValue(water, 2)
+        ..setValue(water, 3)
+        ..run('flow.cancel');
+      expect(UiValue(water).value, 1);
+      expect(shell.canUndo, isFalse);
+
+      shell
+        ..openFlow(mode)
+        ..setValue(water, 2)
+        ..setValue(water, 3)
+        ..run('flow.confirm');
+      expect(UiValue(water).value, 3);
+      shell.undo();
+      expect(UiValue(water).value, 1);
+      expect(shell.canUndo, isFalse);
+    });
+  });
+
   test('isSearching ends where another place rents the search', () {
     final queries = <String>[];
     shell
@@ -443,6 +550,83 @@ void main() {
       expect(shell.isSearching, isFalse);
       expect(shell.navigation.positions['main'], startsWith('/beds'));
     });
+  });
+
+  group('a place that rents the search with searchIsPinned', () {
+    late String query;
+    void pin(String path) => at(path).data[UiSlot.search] = rent(
+      search: path,
+      searchIsPinned: true,
+    )[UiSlot.search];
+
+    setUp(() {
+      query = '';
+      shell
+        ..onQuery = ((text) => query = text)
+        ..currentQuery = () => query;
+      pin('/beds');
+    });
+
+    test('always shows the field, without the focus', () {
+      expect(shell.isSearchPinned, isFalse);
+      shell.navigate('/beds');
+      expect(shell.isSearchPinned, isTrue);
+      expect(shell.isSearching, isTrue);
+      expect(shell.searchTakesFocus, isFalse);
+
+      // Closing it only clears the text
+      query = 'rose';
+      shell.isSearching = false;
+      expect(query, '');
+      expect(shell.isSearching, isTrue);
+
+      shell.navigate('/');
+      expect(shell.isSearching, isFalse);
+    });
+
+    test('keeps the text of a link, and loses it when it is left', () {
+      query = 'rose';
+      shell.navigate('/beds');
+      expect(query, 'rose');
+      shell.navigate('/beds/area/soil');
+      expect(query, 'rose');
+      shell.navigate('/');
+      expect(query, '');
+    });
+
+    test('loses the text as well when a running view has pinned it', () {
+      at('/beds').data.remove(UiSlot.search);
+      shell.navigate('/beds');
+      UiNode(at('/beds'))
+          .setLive(UiLive.rents, rent(search: 'beds', searchIsPinned: true));
+      expect(shell.isSearching, isTrue);
+
+      // It has got the search on its own, so the shell looks again
+      shell.navigate('/beds/area/soil');
+      query = 'rose';
+      shell.navigate('/');
+      expect(query, '');
+    });
+
+    test('is left by escape once the text is empty', () {
+      pin('/settings/menu');
+      shell.navigate('/settings/menu');
+      query = 'rose';
+      shell.escape();
+      expect(query, '');
+      expect(shell.navigation.positions, contains('settings'));
+      shell.escape();
+      expect(shell.navigation.positions, isNot(contains('settings')));
+    });
+  });
+
+  test('escape() leaves a pinned field nobody has typed in', () {
+    at('/settings/menu').data
+        .addAll(rent(search: 'menu', searchIsPinned: true));
+    shell
+      ..navigate('/settings/menu')
+      ..escape();
+    expect(shell.navigation.positions, isNot(contains('settings')));
   });
 
   test('openSearch() shows the field without the focus', () {
