@@ -82,6 +82,8 @@ abstract final class Ui {
   // ...........................................................................
   /// A workflow. Its children are the steps.
   /// - [isChild] Does it lie over the place it is started from?
+  /// - [fromTop] Does a child workflow come from the top?
+  /// - [inPlace] Is a child workflow there at once, without moving?
   /// - [onStart] The id of an action that is run when a child workflow is
   ///   opened, however the user gets there. It prepares what is entered.
   /// - [onConfirm] The id of an action that is run when it is finished
@@ -91,6 +93,7 @@ abstract final class Ui {
     Object? help,
     bool isChild = false,
     bool fromTop = false,
+    bool inPlace = false,
     String? onStart,
     String? onConfirm,
     Json? tile,
@@ -104,7 +107,7 @@ abstract final class Ui {
     children: steps,
     data: {
       if (isChild) UiKey.presentation: UiKey.modal,
-      if (fromTop) UiKey.transition: UiKey.slideDown,
+      UiKey.transition: ?_transition(fromTop: fromTop, inPlace: inPlace),
       UiKey.onStart: ?onStart,
       UiKey.onConfirm: ?onConfirm,
       UiKey.tile: ?tile,
@@ -148,7 +151,13 @@ abstract final class Ui {
   );
 
   // ...........................................................................
-  /// A dialog: a child workflow with a single page
+  /// A dialog: a child workflow with a single page.
+  ///
+  /// With [inPlace] and [showsBehind] it is a mode of the place below: that
+  /// place stays as it is and is used, while the corner buttons cancel or
+  /// confirm what is changed.
+  /// - [fromTop] Does it come from the top?
+  /// - [inPlace] Is it there at once, without moving?
   static Tree<Json> dialog(
     String key, {
     required Object label,
@@ -156,6 +165,7 @@ abstract final class Ui {
     String? view,
     bool undo = false,
     bool fromTop = false,
+    bool inPlace = false,
     String? onStart,
     String? onConfirm,
     Json? values,
@@ -171,7 +181,7 @@ abstract final class Ui {
     data: {
       UiKey.view: ?view,
       if (undo) UiKey.undo: true,
-      if (fromTop) UiKey.transition: UiKey.slideDown,
+      UiKey.transition: ?_transition(fromTop: fromTop, inPlace: inPlace),
       UiKey.onStart: ?onStart,
       UiKey.onConfirm: ?onConfirm,
       UiKey.values: ?values,
@@ -415,6 +425,16 @@ abstract final class Ui {
   );
 
   // ...........................................................................
+  static String? _transition({required bool fromTop, required bool inPlace}) {
+    assert(!(fromTop && inPlace), 'What comes from the top moves');
+    return fromTop
+        ? UiKey.slideDown
+        : inPlace
+        ? UiKey.inPlace
+        : null;
+  }
+
+  // ...........................................................................
   static Tree<Json> _node(
     String key,
     UiKind kind, {
@@ -486,9 +506,16 @@ Json tile({required String icon, String? color, Object? summary}) => {
 ///   button
 /// - [title] and [subtitle] may contain `{label}`, `{self}` and `{crumbs}`
 /// - [toolbar] and [toolbarGlobal] take ids of actions
+/// - [menu] and [menuGlobal] take groups of ids of actions. The groups of
+///   [menuGlobal] come last, and a place without a menu of its own has them
+///   too.
 /// - [search] takes the id of a search
 /// - [searchIsOpen] shows the search field as soon as the place is opened. Else
 ///   the user opens it.
+/// - [searchIsPinned] keeps the search field open as long as the place is
+///   shown. Closing it only clears the text.
+/// - [searchCount] is what the field says about the result, e.g. `3 / 28`.
+///   Mostly a running view rents it, for only that knows the result.
 Json rent({
   Object? navLeft,
   Object? navRight,
@@ -497,9 +524,13 @@ Json rent({
   Object? subtitle,
   List<String>? toolbar,
   List<String>? toolbarGlobal,
+  List<List<String>>? menu,
+  List<List<String>>? menuGlobal,
   Object? search,
   Object? searchHint,
   bool searchIsOpen = false,
+  bool searchIsPinned = false,
+  Object? searchCount,
   bool crumb = true,
 }) => {
   UiSlot.navLeft: ?_action(navLeft),
@@ -509,6 +540,8 @@ Json rent({
   UiSlot.subtitle: ?subtitle,
   UiSlot.toolbar: ?toolbar,
   UiSlot.toolbarGlobal: ?toolbarGlobal,
+  UiSlot.menu: ?menu,
+  UiSlot.menuGlobal: ?menuGlobal,
   if (search != null)
     UiSlot.search: search == false
         ? false
@@ -516,6 +549,8 @@ Json rent({
             UiKey.tenant: search,
             UiKey.hint: ?searchHint,
             if (searchIsOpen) UiKey.isOpen: true,
+            if (searchIsPinned) UiKey.isPinned: true,
+            UiKey.count: ?searchCount,
           },
   if (!crumb) UiKey.crumb: false,
 };

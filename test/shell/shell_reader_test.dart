@@ -82,6 +82,108 @@ void main() {
       });
     });
 
+    group('for a menu', () {
+      Shell shellWith(Json rents) {
+        final shell = gardenShell(
+          tree: Ui.page('page', label: 'Page', rents: rents),
+        );
+        shell.actions.addAll({
+          'sort': const ShellAction(
+            icon: 'sort',
+            label: 'Sort',
+            children: ['byName', 'sort'],
+          ),
+          'byName': ShellAction(
+            icon: 'text',
+            label: 'By name',
+            isActive: (_) => true,
+          ),
+        });
+        return shell;
+      }
+
+      List<List<Object?>> idsOf(Shell shell, String slot) => [
+        for (final group in ShellReader(shell).slots[slot] as List)
+          [for (final entry in (group as List).cast<Json>()) entry['action']],
+      ];
+
+      test('describe the actions in their groups', () {
+        final shell = shellWith(
+          rent(
+            menu: [
+              ['sort', 'undo'],
+              // Nobody rents the search, so this group is empty
+              ['search'],
+              ['clearBed'],
+            ],
+            menuGlobal: [
+              ['openSettings'],
+            ],
+          ),
+        );
+        expect(idsOf(shell, UiSlot.menu), [
+          ['sort', 'undo'],
+          ['clearBed'],
+        ]);
+        expect(idsOf(shell, UiSlot.menuGlobal), [
+          ['openSettings'],
+        ]);
+      });
+
+      test('describe the actions of a second menu, but no third one', () {
+        final shell = shellWith(
+          rent(
+            menu: [
+              ['sort'],
+            ],
+          ),
+        );
+        final menu = ShellReader(shell).slots[UiSlot.menu] as List;
+        final sort = (menu.single as List).single as Json;
+        final children = (sort['children'] as List).cast<Json>();
+        expect(children.first['label'], 'By name');
+        expect(children.first['isActive'], isTrue);
+        expect(children.last['action'], 'sort');
+        expect(children.last, isNot(contains('children')));
+      });
+
+      test('are empty where nobody rents them', () {
+        expect(slots()[UiSlot.menu], isEmpty);
+        expect(slots()[UiSlot.menuGlobal], isEmpty);
+      });
+    });
+
+    test('say how a search field behaves', () {
+      final search = slots()['search'] as Json;
+      expect(search, isNot(contains('isPinned')));
+      expect(search, isNot(contains('count')));
+
+      final tree = Ui.page(
+        'page',
+        label: 'Page',
+        rents: rent(
+          toolbar: ['search', 'undo'],
+          search: 'all',
+          searchIsPinned: true,
+          searchCount: text('3 of 28', de: '3 von 28'),
+        ),
+      );
+      final pinned = ShellReader(gardenShell(tree: tree)).slots;
+      expect(
+        pinned['search'],
+        allOf(
+          containsPair('isOpen', true),
+          containsPair('takesFocus', false),
+          containsPair('isPinned', true),
+          containsPair('count', '3 of 28'),
+        ),
+      );
+
+      // What is always open needs no button
+      final toolbar = (pinned['toolbar'] as List).cast<Json>();
+      expect(toolbar.single['action'], 'undo');
+    });
+
     test('are empty when nobody rents them', () {
       final reader = ShellReader(gardenShell(tree: Ui.data('data')));
       expect(reader.slots['title'], '');

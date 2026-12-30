@@ -27,4 +27,32 @@ void main() {
     expect(action(null).isDestructive, isFalse);
     expect(action('Sure?').isDestructive, isTrue);
   });
+
+  test('an action can be destructive without asking', () {
+    const action = ShellAction(
+      icon: 'trash',
+      label: 'Remove',
+      isDestructive: true,
+    );
+    expect(action.isDestructive, isTrue);
+    expect(action.confirmation, isNull);
+  });
+
+  test('an action with children needs nothing to run', () {
+    final shell = gardenShell();
+    const action = ShellAction(
+      icon: 'sort',
+      label: 'Sort',
+      children: ['byName', 'byDate'],
+    );
+    action.run(ActionContext(shell: shell, place: shell.tree));
+    expect(action.children, ['byName', 'byDate']);
+    expect(action.isDestructive, isFalse);
+
+    final other = action.withChildren(['bySize']);
+    expect(other.children, ['bySize']);
+    expect(other.icon, 'sort');
+    expect(other.label, 'Sort');
+    expect(other.isDestructive, isFalse);
+  });
 }

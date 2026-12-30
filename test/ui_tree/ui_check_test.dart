@@ -59,6 +59,30 @@ void main() {
       expect(UiCheck(tree).errors, ['/: there is no action "fly"']);
     });
 
+    test('finds unknown actions in the groups of a menu', () {
+      final tree = Ui.page(
+        'page',
+        label: 'Page',
+        rents: {
+          ...rent(
+            menu: [
+              ['dig', 'sow'],
+              ['burn'],
+            ],
+            menuGlobal: [
+              ['fly'],
+            ],
+          ),
+          // A place may empty a slot
+          UiSlot.toolbar: false,
+        },
+      );
+      expect(UiCheck(tree, actions: {'dig', 'burn'}).errors, [
+        '/: there is no action "sow"',
+        '/: there is no action "fly"',
+      ]);
+    });
+
     test('finds unknown actions and values nobody owns', () {
       final tree = Ui.page(
         'page',

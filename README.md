@@ -138,12 +138,34 @@ Dieser Wert ist hier nicht erlaubt.
 | `ShellRemote` | operates a shell through that interface                         |
 
 A place rents slots of the shell: the corner buttons, icon, title, subtitle,
-toolbar, search and help. The active places are asked one after the other, the
-most specific first. The first one that has something for a slot gets it.
+toolbar, menu, search and help. The active places are asked one after the other,
+the most specific first. The first one that has something for a slot gets it.
 
 The search field is closed until the user opens it. A place that is mostly
 searched rents it with `searchIsOpen: true`; the field is then there with the
-place, without taking the focus.
+place, without taking the focus. With `searchIsPinned: true` it stays open as
+long as the place is shown, and closing it only clears the text. `searchCount`
+is what the field says about the result, e.g. `3 / 28`.
+
+### The menu of a place
+
+A menu has groups of actions. Those of `menuGlobal` come last, and a place
+without a menu of its own has them too. An empty list leaves them out:
+
+```dart
+rents: rent(
+  menu: [
+    ['rename', 'sort'],
+    ['remove'],
+  ],
+  menuGlobal: const [],
+),
+```
+
+Its entries are ordinary actions. `blockedBy` says why one is dimmed, `isActive`
+marks a switch that is on, `confirmation` asks before it runs, `isDestructive`
+marks one that needs no question, and `children` are the actions of a second
+menu.
 
 ### Pages from below
 
@@ -182,6 +204,17 @@ shell.openFlow(
   Cancelled, nothing is left
 - Afterwards the user is where the flow was opened. A workflow there keeps its
   step, its answers and its dots
+
+### A mode of a page
+
+A dialog with `inPlace: true` does not move, and with `showsBehind: true` the
+page below stays in use. The corner buttons then stand for that page: the left
+one takes back everything that was changed since, the right one keeps it as one
+step of undo.
+
+```dart
+Ui.dialog('tidy', label: 'Tidy up', inPlace: true, showsBehind: true),
+```
 
 ### All steps of a workflow
 
